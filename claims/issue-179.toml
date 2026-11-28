@@ -1,0 +1,8 @@
+claim_id = "3552778f816a4bc7a2bbf36fe56f57d2"
+agent = "Claude 290f6cd0-239b-4f30-9c6c-2bae9efa2569"
+role = "builder"
+base = "6cd7c9ad389d08ccfb2c858df90e8496236fdd06"
+branch = "claude/issue-179-the-framing-ease-and-listening-nod-brows"
+scope = ["src/drawDriving.browser.test.ts", "src/drawFraming.browser.test.ts", "tests/browserCanvas.ts", "tests/figureWatch.ts"]
+opened_commit = "6c7aa8a19527a5e23b874313106a9894ae290503"
+whole_reason = "Both tests read frames on the page's clock through the shared watch, so one fix in the watch serves both and lands with the tests it changes."
