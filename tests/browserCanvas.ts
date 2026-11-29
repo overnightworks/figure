@@ -204,13 +204,8 @@ export async function takeOverFrames(figureMilliseconds: () => number = () => pe
 	return clock;
 }
 
-/** Moves a stepped clock on by one frame at 60 Hz and returns what the figure drew on `canvas` in it, read in the step that drew it; a canvas that holds nothing yet reads as empty. */
-export function stepAndReadPixels(clock: FrameClock, canvas: HTMLCanvasElement): Uint8Array {
-	clock.advance(steppedFrameMilliseconds);
-	return readPixels(canvas);
-}
-
-/** The face features of what the figure drew on `canvas` in one more step of a stepped clock. */
+/** Moves a stepped clock on by one frame at 60 Hz and returns the face features of what the figure drew on `canvas` in that step; a canvas that holds nothing yet reads as empty. */
 export function featuresOfStep(clock: FrameClock, canvas: HTMLCanvasElement): Record<FaceFeature, Spot[]> {
-	return spotsOf(stepAndReadPixels(clock, canvas), canvas.width, canvas.height);
+	clock.advance(steppedFrameMilliseconds);
+	return spotsOf(readPixels(canvas), canvas.width, canvas.height);
 }
