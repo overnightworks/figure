@@ -6,7 +6,7 @@ import { mountWithLoads, type ClipLoad, type RoomLoad } from '../src/figureMount
 import { loadRoom } from '../src/roomLoader.js';
 import { buildConformantVrm } from './figureFixtures.js';
 import { slowMedianMilliseconds } from '../src/frameTimeGuard.js';
-import { coversSomething, readPixels, spotsOf, stepAndReadPixels, takeOverFrames, type FaceFeature, type FrameClock, type Spot, nextFrame, requestFrameOwn } from './browserCanvas.js';
+import { coversSomething, readPixels, spotsOf, featuresOfStep, takeOverFrames, type FaceFeature, type FrameClock, type Spot, nextFrame, requestFrameOwn } from './browserCanvas.js';
 import { seededRandom } from './figureMotionWatch.js';
 
 /** The milliseconds a frame lasts when the watch makes the frames slow: far past what the frame-time guard keeps. */
@@ -132,7 +132,7 @@ export function startFigureWatch(slowFrames = false): FigureWatch {
 		},
 		async featuresOfNextStep(canvas) {
 			steppedClock ??= await takeOverFrames(frameClock.milliseconds);
-			return spotsOf(stepAndReadPixels(steppedClock, canvas), canvas.width, canvas.height);
+			return featuresOfStep(steppedClock, canvas);
 		},
 		figureSeconds: () => frameClock.seconds(),
 		end() {

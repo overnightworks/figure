@@ -209,3 +209,8 @@ export function stepAndReadPixels(clock: FrameClock, canvas: HTMLCanvasElement):
 	clock.advance(steppedFrameMilliseconds);
 	return readPixels(canvas);
 }
+
+/** The face features of what the figure drew on `canvas` in one more step of a stepped clock. */
+export function featuresOfStep(clock: FrameClock, canvas: HTMLCanvasElement): Record<FaceFeature, Spot[]> {
+	return spotsOf(stepAndReadPixels(clock, canvas), canvas.width, canvas.height);
+}
