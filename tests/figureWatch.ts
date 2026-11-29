@@ -56,7 +56,7 @@ export function handedFrameTimes(slow = false): (pageTime: number) => number {
 }
 
 /** The frame times `handedFrameTimes` hands, and the seconds they add up to since the first. */
-function countedFrameTimes(slow: boolean): { hand(pageTime: number): number; seconds(): number } {
+function countedFrameTimes(slow: boolean): { hand(pageTime: number): number; seconds(): number; milliseconds(): number } {
 	const handTime = handedFrameTimes(slow);
 	let firstMilliseconds: number | undefined;
 	let lastMilliseconds = 0;
@@ -66,6 +66,7 @@ function countedFrameTimes(slow: boolean): { hand(pageTime: number): number; sec
 			firstMilliseconds ??= lastMilliseconds;
 			return lastMilliseconds;
 		},
+		milliseconds: () => lastMilliseconds,
 		seconds: () => (firstMilliseconds === undefined ? 0 : (lastMilliseconds - firstMilliseconds) / 1000)
 	};
 }
@@ -123,7 +124,7 @@ export function startFigureWatch(slowFrames = false): FigureWatch {
 			return spotsOf(picture.pixels, picture.width, picture.height);
 		},
 		async featuresOfNextStep(canvas) {
-			steppedClock ??= await takeOverFrames();
+			steppedClock ??= await takeOverFrames(frameClock.milliseconds);
 			return spotsOf(stepAndReadPixels(steppedClock, canvas), canvas.width, canvas.height);
 		},
 		figureSeconds: () => frameClock.seconds(),

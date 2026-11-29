@@ -50,10 +50,13 @@ describe('a figure driven by the host', () => {
 	/** What each watched canvas held when the figure last drew it, read in the frame's own task, where the buffer still holds the picture. */
 	const shown = new Map<HTMLCanvasElement, Picture>();
 	let frames = 0;
+	/** The time the figure's last frame was handed, in milliseconds. */
+	let handedMilliseconds = 0;
 	/** The canvas whose next drawn picture a test waits for, and that picture once the figure drew it. */
 	let firstFrameWaited: { canvas: HTMLCanvasElement; picture?: Picture } | undefined;
 
-	beforeEach(() => {
+	beforeEach(async () => {
+		await cdp().send('Emulation.setCPUThrottlingRate', { rate: 6 }); // TEMP
 		frames = 0;
 		firstFrameWaited = undefined;
 		shown.clear();
@@ -63,7 +66,8 @@ describe('a figure driven by the host', () => {
 		const handTime = handedFrameTimes();
 		window.requestAnimationFrame = (callback) =>
 			requestFrameOwn.call(window, (time) => {
-				callback(handTime(time));
+				handedMilliseconds = handTime(time);
+				callback(handedMilliseconds);
 				frames++;
 				canvases.forEach(readIfDrawn);
 			});
@@ -622,16 +626,15 @@ describe('a figure driven by the host', () => {
 
 	it('nods while a speaker is set: the nose dips and comes back within a nod', async () => {
 		const { canvas, handle } = await mountFigure();
-		const resting = (await noseNow(canvas)).y;
-		// The first nod starts at the first frame after listen, so the stepped clock takes the frames over before it: every machine then sees the nod's pictures one 60 Hz step apart.
-		const clock = await takeOverFrames();
+		// The first nod starts at the first frame after listen, so the stepped clock takes the frames over before it: every machine then sees the nod's pictures one 60 Hz step apart, and the resting nose is the one of the step before.
+		const clock = await takeOverFrames(() => handedMilliseconds);
+		const noseAfterStep = () => centreOf(spotsOf(stepAndReadPixels(clock, canvas), canvas.width, canvas.height).nose).y;
 		const trace: number[] = [];
+		let resting = 0;
 		try {
+			resting = noseAfterStep();
 			handle.listen(speakerOnCentre(canvas));
-			for (let step = 0; step < nodTraceSteps; step++) {
-				const features = spotsOf(stepAndReadPixels(clock, canvas), canvas.width, canvas.height);
-				trace.push(centreOf(features.nose).y);
-			}
+			for (let step = 0; step < nodTraceSteps; step++) trace.push(noseAfterStep());
 		} finally {
 			clock.restore();
 		}

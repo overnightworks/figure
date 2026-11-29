@@ -25,7 +25,8 @@ function eyeSpan(features: Record<FaceFeature, Spot[]>): number {
 describe('a figure seen from its face to its whole body', () => {
 	let watch: FigureWatch;
 
-	beforeEach(() => {
+	beforeEach(async () => {
+		await cdp().send('Emulation.setCPUThrottlingRate', { rate: 6 }); // TEMP
 		watch = startFigureWatch();
 	});
 
