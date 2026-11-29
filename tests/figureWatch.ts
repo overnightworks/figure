@@ -71,13 +71,25 @@ function countedFrameTimes(slow: boolean): { hand(pageTime: number): number; sec
 	};
 }
 
+function featuresOfPicture({ pixels, width, height }: Picture): Record<FaceFeature, Spot[]> {
+	return spotsOf(pixels, width, height);
+}
+
+/** A 200 by 250 pixel canvas appended to the page. */
+function appendWatchCanvas(): HTMLCanvasElement {
+	const canvas = document.createElement('canvas');
+	canvas.style.width = '200px';
+	canvas.style.height = '250px';
+	document.body.append(canvas);
+	return canvas;
+}
+
 /** Starts a watch; `slowFrames` hands the figures frame times that make them too slow to keep, otherwise the frame times follow the page's but for any frame longer than `longestKeptFrameMilliseconds`. */
 export function startFigureWatch(slowFrames = false): FigureWatch {
 	const canvases: HTMLCanvasElement[] = [];
 	const handles: FigureHandle[] = [];
-	const shown = new Map<HTMLCanvasElement, { width: number; height: number; pixels: Uint8Array }>();
-	let frames = 0;
-	let steppedClock: FrameClock | undefined;
+	const shown = new Map<HTMLCanvasElement, Picture>();
+	let frames = 0, steppedClock: FrameClock | undefined;
 	const frameClock = countedFrameTimes(slowFrames);
 	vi.spyOn(Math, 'random').mockImplementation(seededRandom(7));
 	window.requestAnimationFrame = (callback) =>
@@ -95,10 +107,7 @@ export function startFigureWatch(slowFrames = false): FigureWatch {
 
 	return {
 		async mountFigure(bytes = buildConformantVrm(), options, load, loadRoomBytes) {
-			const canvas = document.createElement('canvas');
-			canvas.style.width = '200px';
-			canvas.style.height = '250px';
-			document.body.append(canvas);
+			const canvas = appendWatchCanvas();
 			canvases.push(canvas);
 			const handle = await (load === undefined && loadRoomBytes === undefined
 				? mount(canvas, bytes, options)
@@ -111,8 +120,7 @@ export function startFigureWatch(slowFrames = false): FigureWatch {
 		async featuresNow(canvas) {
 			const after = frames + 2;
 			await vi.waitFor(() => expect(frames).toBeGreaterThan(after), { timeout: 5000 });
-			const picture = shown.get(canvas)!;
-			return spotsOf(picture.pixels, picture.width, picture.height);
+			return featuresOfPicture(shown.get(canvas)!);
 		},
 		async pictureOfNextFrame(canvas) {
 			// The figure's own frame request is older than this one, so its frame draws and is read before this callback runs.
@@ -120,8 +128,7 @@ export function startFigureWatch(slowFrames = false): FigureWatch {
 			return shown.get(canvas)!;
 		},
 		async featuresOfNextFrame(canvas) {
-			const picture = await this.pictureOfNextFrame(canvas);
-			return spotsOf(picture.pixels, picture.width, picture.height);
+			return featuresOfPicture(await this.pictureOfNextFrame(canvas));
 		},
 		async featuresOfNextStep(canvas) {
 			steppedClock ??= await takeOverFrames(frameClock.milliseconds);

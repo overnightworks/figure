@@ -2,7 +2,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { cdp } from 'vitest/browser';
 import { buildConformantVrm, buildVrmGlbWithImages } from '../tests/figureFixtures.js';
 import { buildFigureTexturePng } from '../tests/glbBuilder.js';
-import { centreOf, coversSomething, emulateReducedMotion, mouthDepthBelowNose, readPixels, spotsOf, type FaceFeature, type Spot, nextFrame, requestFrameOwn, stepAndReadPixels, takeOverFrames } from '../tests/browserCanvas.js';
+import { centreOf, coversSomething, emulateReducedMotion, mouthDepthBelowNose, readPixels, spotsOf, type FaceFeature, type Spot, nextFrame, requestFrameOwn, stepAndReadPixels, fakeFrameClock } from '../tests/browserCanvas.js';
 import { handedFrameTimes } from '../tests/figureWatch.js';
 import { seededRandom } from '../tests/figureMotionWatch.js';
 import { mount, type FigureHandle } from './draw.js';
@@ -50,8 +50,6 @@ describe('a figure driven by the host', () => {
 	/** What each watched canvas held when the figure last drew it, read in the frame's own task, where the buffer still holds the picture. */
 	const shown = new Map<HTMLCanvasElement, Picture>();
 	let frames = 0;
-	/** The time the figure's last frame was handed, in milliseconds. */
-	let handedMilliseconds = 0;
 	/** The canvas whose next drawn picture a test waits for, and that picture once the figure drew it. */
 	let firstFrameWaited: { canvas: HTMLCanvasElement; picture?: Picture } | undefined;
 
@@ -65,8 +63,7 @@ describe('a figure driven by the host', () => {
 		const handTime = handedFrameTimes();
 		window.requestAnimationFrame = (callback) =>
 			requestFrameOwn.call(window, (time) => {
-				handedMilliseconds = handTime(time);
-				callback(handedMilliseconds);
+				callback(handTime(time));
 				frames++;
 				canvases.forEach(readIfDrawn);
 			});
@@ -624,14 +621,14 @@ describe('a figure driven by the host', () => {
 	});
 
 	it('nods while a speaker is set: the nose dips and comes back within a nod', async () => {
-		const { canvas, handle } = await mountFigure();
-		// The figure's loop runs once the viewport has reported it and a frame has drawn, so a frame is waited for before the stepped clock takes the frames over; the first nod starts at the first frame after listen, so every machine then sees the nod's pictures one 60 Hz step apart, and the resting nose is the one of the step before.
-		await noseNow(canvas);
-		const clock = await takeOverFrames(() => handedMilliseconds);
-		const noseAfterStep = () => centreOf(spotsOf(stepAndReadPixels(clock, canvas), canvas.width, canvas.height).nose).y;
+		// The stepped clock stands before the mount, so the figure's own time, which the idle glance and the blink follow, starts at its first frame and runs only as the steps move it, on every machine; the loop starts once the viewport has reported the canvas.
+		const clock = fakeFrameClock();
 		const trace: number[] = [];
 		let resting = 0;
 		try {
+			const { canvas, handle } = await mountFigure();
+			await vi.waitFor(() => expect(clock.pending).toBeGreaterThan(0), { timeout: 5000 });
+			const noseAfterStep = () => centreOf(spotsOf(stepAndReadPixels(clock, canvas), canvas.width, canvas.height).nose).y;
 			resting = noseAfterStep();
 			handle.listen(speakerOnCentre(canvas));
 			for (let step = 0; step < nodTraceSteps; step++) trace.push(noseAfterStep());
