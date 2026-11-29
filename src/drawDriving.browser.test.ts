@@ -2,7 +2,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { cdp } from 'vitest/browser';
 import { buildConformantVrm, buildVrmGlbWithImages } from '../tests/figureFixtures.js';
 import { buildFigureTexturePng } from '../tests/glbBuilder.js';
-import { centreOf, coversSomething, emulateReducedMotion, mouthDepthBelowNose, readPixels, spotsOf, type FaceFeature, type Spot, nextFrame, requestFrameOwn } from '../tests/browserCanvas.js';
+import { centreOf, coversSomething, emulateReducedMotion, mouthDepthBelowNose, readPixels, spotsOf, type FaceFeature, type Spot, nextFrame, requestFrameOwn, stepAndReadPixels, takeOverFrames } from '../tests/browserCanvas.js';
 import { handedFrameTimes } from '../tests/figureWatch.js';
 import { seededRandom } from '../tests/figureMotionWatch.js';
 import { mount, type FigureHandle } from './draw.js';
@@ -24,10 +24,10 @@ const besideFaceEyeSpans = 1.5;
 const settlingFrames = 60;
 /** How many of a figure's first drawn frames the sleeve test compares with the settled one. */
 const earlyFrames = 3;
-/** A nod lifts the nose about 7 px at a canvas 200 wide and brings it back within a few pictures: the test asks for a dip and a return of `nodPixels` each, the return within `nodReturnSamples` pictures. */
+/** A nod lifts the nose about 7 px at a canvas 200 wide and brings it back within its 0.9 seconds: the test asks for a dip and a return of `nodPixels` each, the return within `nodReturnSteps` steps of 60 Hz, half a nod. */
 const nodPixels = 3;
-const nodTraceSamples = 60;
-const nodReturnSamples = 20;
+const nodTraceSteps = 90;
+const nodReturnSteps = 27;
 /** The pictures the reduced-motion test reads with no speaker and again with one: each trace is longer than a nod at 60 frames a second, and the two together are as many frames as the nod test reads, so a slow runner stays within the test's time. */
 const reducedTraceSamples = 30;
 /** The pictures a listening figure takes to reach its pose under reduced motion, after which its nose holds still. */
@@ -622,14 +622,23 @@ describe('a figure driven by the host', () => {
 
 	it('nods while a speaker is set: the nose dips and comes back within a nod', async () => {
 		const { canvas, handle } = await mountFigure();
-		// The first nod starts at the first frame after listen, and its clock advances at most `longestStepSeconds` a frame, so on a slow machine it is a handful of frames long: the nose at rest is read before listen, not from the trace's first picture, which may already lie inside the nod.
 		const resting = (await noseNow(canvas)).y;
-		handle.listen(speakerOnCentre(canvas));
-		const trace = await noseTrace(canvas, nodTraceSamples);
+		// The first nod starts at the first frame after listen, so the stepped clock takes the frames over before it: every machine then sees the nod's pictures one 60 Hz step apart.
+		const clock = await takeOverFrames();
+		const trace: number[] = [];
+		try {
+			handle.listen(speakerOnCentre(canvas));
+			for (let step = 0; step < nodTraceSteps; step++) {
+				const features = spotsOf(stepAndReadPixels(clock, canvas), canvas.width, canvas.height);
+				trace.push(centreOf(features.nose).y);
+			}
+		} finally {
+			clock.restore();
+		}
 
 		const peak = trace.indexOf(Math.max(...trace));
 		expect(trace[peak]! - resting).toBeGreaterThanOrEqual(nodPixels);
-		expect(trace[peak]! - Math.min(...trace.slice(peak, peak + nodReturnSamples))).toBeGreaterThanOrEqual(nodPixels);
+		expect(trace[peak]! - Math.min(...trace.slice(peak, peak + nodReturnSteps))).toBeGreaterThanOrEqual(nodPixels);
 	});
 
 	it('does not nod under reduced motion, with no speaker or with one', async () => {

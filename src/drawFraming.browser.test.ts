@@ -8,8 +8,8 @@ import { figureFraming, type FigureFraming } from './framings.js';
 
 /** How many pixels the span between the outer edges of the eyes, at a canvas 200 wide, may differ between two pictures of one framing: the idle glance turns the head a little. */
 const sameFramingPixels = 4;
-/** The pictures watched after a change, enough seconds for it to arrive. */
-const arrivalTimeoutMilliseconds = 8000;
+/** The steps of 60 Hz watched after a change, enough seconds for it to arrive. */
+const arrivalSteps = 8 * 60;
 /** The figure's own seconds a framing may take to settle. */
 const settleSeconds = 8;
 /** How far the eye span may move between two pictures for a framing to count as arrived. */
@@ -51,6 +51,18 @@ describe('a figure seen from its face to its whole body', () => {
 			previous = span;
 		}
 		throw new Error(`the eye span did not settle within ${settleSeconds} figure seconds`);
+	}
+
+	/** The eye spans of the pictures the figure draws in steps of 60 Hz until one satisfies `arrived`; a picture with no eyes (a blink) is skipped, and a figure that does not arrive within `arrivalSteps` fails. */
+	async function spansUntil(canvas: HTMLCanvasElement, arrived: (span: number) => boolean): Promise<number[]> {
+		const spans: number[] = [];
+		for (let step = 0; step < arrivalSteps; step++) {
+			const features = await watch.featuresOfNextStep(canvas);
+			if (features.eye.length === 0) continue;
+			spans.push(eyeSpan(features));
+			if (arrived(spans.at(-1)!)) return spans;
+		}
+		throw new Error(`the eye span did not arrive within ${arrivalSteps} steps`);
 	}
 
 	/** Expects `span` to be that of the framing `framing`, as a figure mounted in it shows. */
@@ -107,14 +119,7 @@ describe('a figure seen from its face to its whole body', () => {
 		const { canvas, handle } = await mountDrawing();
 		const near = eyeSpan(await watch.featuresNow(canvas));
 		handle.frame(figureFraming.fullBody);
-		const spans: number[] = [];
-		await vi.waitFor(
-			async () => {
-				spans.push(eyeSpan(await watch.featuresOfNextFrame(canvas)));
-				expect(spans.at(-1)).toBeLessThanOrEqual(wide + sameFramingPixels);
-			},
-			{ timeout: arrivalTimeoutMilliseconds, interval: 0 }
-		);
+		const spans = await spansUntil(canvas, (span) => span <= wide + sameFramingPixels);
 		expect(spans.some((span) => span < near - sameFramingPixels && span > wide + sameFramingPixels)).toBe(true);
 		expect(Math.max(...spans.slice(1))).toBeLessThanOrEqual(spans[0]! + sameFramingPixels);
 	});
@@ -125,26 +130,11 @@ describe('a figure seen from its face to its whole body', () => {
 		const near = eyeSpan(await watch.featuresNow(canvas));
 		const halfway = (near + wide) / 2;
 		handle.frame(figureFraming.fullBody);
-		// Frame by frame, so the picture it is in does not depend on how long the frames last.
-		let underway = near;
-		await vi.waitFor(
-			async () => {
-				underway = eyeSpan(await watch.featuresOfNextFrame(canvas));
-				expect(underway).toBeLessThan(halfway);
-			},
-			{ timeout: arrivalTimeoutMilliseconds, interval: 0 }
-		);
+		const underway = (await spansUntil(canvas, (span) => span < halfway)).at(-1)!;
 		handle.frame(figureFraming.face);
-		let turned = underway;
-		await vi.waitFor(
-			async () => {
-				turned = eyeSpan(await watch.featuresOfNextFrame(canvas));
-				expect(turned).toBeGreaterThan(underway + sameFramingPixels);
-			},
-			{ timeout: arrivalTimeoutMilliseconds, interval: 0 }
-		);
+		const turned = (await spansUntil(canvas, (span) => span > underway + sameFramingPixels)).at(-1)!;
 		expect(turned).toBeLessThan(near);
-		await vi.waitFor(async () => expect(eyeSpan(await watch.featuresNow(canvas))).toBeGreaterThan(near + sameFramingPixels), { timeout: arrivalTimeoutMilliseconds });
+		await spansUntil(canvas, (span) => span > near + sameFramingPixels);
 	});
 
 	it('cuts to the framing a call names under reduced motion', async () => {

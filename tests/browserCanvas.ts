@@ -183,3 +183,22 @@ export function fakeFrameClock(startMilliseconds = 0): FrameClock {
 		}
 	};
 }
+
+/** The milliseconds one step of a stepped clock lasts: a frame at 60 Hz. */
+export const steppedFrameMilliseconds = 1000 / 60;
+
+/**
+ * Takes the figures' frames over from the page's clock: a fake clock that starts at the page's now and that the test steps. A frame the page's
+ * clock still holds for the figure runs before the first step, so the figure's next request lands on the fake.
+ */
+export async function takeOverFrames(): Promise<FrameClock> {
+	const clock = fakeFrameClock(performance.now());
+	await nextFrame();
+	return clock;
+}
+
+/** Moves a stepped clock on by one frame at 60 Hz and returns what the figure drew on `canvas` in it, read in the step that drew it; a canvas that holds nothing yet reads as empty. */
+export function stepAndReadPixels(clock: FrameClock, canvas: HTMLCanvasElement): Uint8Array {
+	clock.advance(steppedFrameMilliseconds);
+	return readPixels(canvas);
+}

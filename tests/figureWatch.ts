@@ -6,7 +6,7 @@ import { mountWithLoads, type ClipLoad, type RoomLoad } from '../src/figureMount
 import { loadRoom } from '../src/roomLoader.js';
 import { buildConformantVrm } from './figureFixtures.js';
 import { slowMedianMilliseconds } from '../src/frameTimeGuard.js';
-import { coversSomething, readPixels, spotsOf, type FaceFeature, type Spot, nextFrame, requestFrameOwn } from './browserCanvas.js';
+import { coversSomething, readPixels, spotsOf, stepAndReadPixels, takeOverFrames, type FaceFeature, type FrameClock, type Spot, nextFrame, requestFrameOwn } from './browserCanvas.js';
 import { seededRandom } from './figureMotionWatch.js';
 
 /** The milliseconds a frame lasts when the watch makes the frames slow: far past what the frame-time guard keeps. */
@@ -37,6 +37,8 @@ export interface FigureWatch {
 	featuresNow(canvas: HTMLCanvasElement): Promise<Record<FaceFeature, Spot[]>>;
 	/** The face features of the picture the first frame drawn after this call shows on `canvas`, with no frames waited for beyond it. */
 	featuresOfNextFrame(canvas: HTMLCanvasElement): Promise<Record<FaceFeature, Spot[]>>;
+	/** The face features of the picture the figures draw in one more step of 60 Hz: the first call takes the frames over from the page's clock, so every machine sees the same pictures, and `featuresNow` and `featuresOfNextFrame` wait for frames that no longer come. A canvas that has drawn nothing reads as no features. */
+	featuresOfNextStep(canvas: HTMLCanvasElement): Promise<Record<FaceFeature, Spot[]>>;
 	/** The seconds the frames handed to the figures add up to since the first: the figures' own time, which on a slow runner falls behind the page's. */
 	figureSeconds(): number;
 	/** Stops reading, disposes the figures and removes their canvases. */
@@ -74,6 +76,7 @@ export function startFigureWatch(slowFrames = false): FigureWatch {
 	const handles: FigureHandle[] = [];
 	const shown = new Map<HTMLCanvasElement, { width: number; height: number; pixels: Uint8Array }>();
 	let frames = 0;
+	let steppedClock: FrameClock | undefined;
 	const frameClock = countedFrameTimes(slowFrames);
 	vi.spyOn(Math, 'random').mockImplementation(seededRandom(7));
 	window.requestAnimationFrame = (callback) =>
@@ -119,8 +122,13 @@ export function startFigureWatch(slowFrames = false): FigureWatch {
 			const picture = await this.pictureOfNextFrame(canvas);
 			return spotsOf(picture.pixels, picture.width, picture.height);
 		},
+		async featuresOfNextStep(canvas) {
+			steppedClock ??= await takeOverFrames();
+			return spotsOf(stepAndReadPixels(steppedClock, canvas), canvas.width, canvas.height);
+		},
 		figureSeconds: () => frameClock.seconds(),
 		end() {
+			steppedClock?.restore();
 			window.requestAnimationFrame = requestFrameOwn;
 			vi.restoreAllMocks();
 			handles.splice(0).forEach((handle) => handle.dispose());
