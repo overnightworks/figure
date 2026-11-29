@@ -55,8 +55,7 @@ describe('a figure driven by the host', () => {
 	/** The canvas whose next drawn picture a test waits for, and that picture once the figure drew it. */
 	let firstFrameWaited: { canvas: HTMLCanvasElement; picture?: Picture } | undefined;
 
-	beforeEach(async () => {
-		await cdp().send('Emulation.setCPUThrottlingRate', { rate: 6 }); // TEMP
+	beforeEach(() => {
 		frames = 0;
 		firstFrameWaited = undefined;
 		shown.clear();
@@ -626,7 +625,8 @@ describe('a figure driven by the host', () => {
 
 	it('nods while a speaker is set: the nose dips and comes back within a nod', async () => {
 		const { canvas, handle } = await mountFigure();
-		// The first nod starts at the first frame after listen, so the stepped clock takes the frames over before it: every machine then sees the nod's pictures one 60 Hz step apart, and the resting nose is the one of the step before.
+		// The figure's loop runs once the viewport has reported it and a frame has drawn, so a frame is waited for before the stepped clock takes the frames over; the first nod starts at the first frame after listen, so every machine then sees the nod's pictures one 60 Hz step apart, and the resting nose is the one of the step before.
+		await noseNow(canvas);
 		const clock = await takeOverFrames(() => handedMilliseconds);
 		const noseAfterStep = () => centreOf(spotsOf(stepAndReadPixels(clock, canvas), canvas.width, canvas.height).nose).y;
 		const trace: number[] = [];
