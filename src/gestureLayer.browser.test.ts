@@ -1,6 +1,6 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { cdp } from 'vitest/browser';
-import { centreOf, coversSomething, emulateReducedMotion, fakeFrameClock, nextFrame, readPixels, restorePageVisibility, setPageVisibility, spotsOf, steppedFrameMilliseconds, type FaceFeature, type FrameClock, type Spot } from '../tests/browserCanvas.js';
+import { centreOf, coversSomething, emulateReducedMotion, nextFrame, readPixels, restorePageVisibility, setPageVisibility, spotsOf, steppedFrameMilliseconds, takeOverFrames, type FaceFeature, type FrameClock, type Spot } from '../tests/browserCanvas.js';
 import { startFigureWatch, type FigureWatch } from '../tests/figureWatch.js';
 import { WebGLRenderer, type Object3D } from 'three';
 import { VRMUtils, type VRM, type VRMHumanBoneName } from '@pixiv/three-vrm';
@@ -95,9 +95,8 @@ describe('a figure whose agent waves', { timeout: testTimeoutMilliseconds }, () 
 	async function expectNoWaveOver(canvas: HTMLCanvasElement, resting: Features): Promise<void> {
 		// Frames a loop restarted by the test's last act asks for still go through the page's clock until the fake takes over.
 		for (let frame = 0; frame < outOfViewFrames; frame++) await nextFrame();
-		const stepped = fakeFrameClock(performance.now());
+		const stepped = await takeOverFrames();
 		clock = stepped;
-		await nextFrame();
 		for (let step = 0; step * steppedFrameMilliseconds < ignoredWatchSeconds * 1000; step++) {
 			stepped.advance(steppedFrameMilliseconds);
 			if (step % stepsBetweenReads !== 0) continue;

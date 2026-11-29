@@ -76,7 +76,7 @@ function featuresOfPicture({ pixels, width, height }: Picture): Record<FaceFeatu
 }
 
 /** A 200 by 250 pixel canvas appended to the page. */
-function appendWatchCanvas(): HTMLCanvasElement {
+export function appendWatchCanvas(): HTMLCanvasElement {
 	const canvas = document.createElement('canvas');
 	canvas.style.width = '200px';
 	canvas.style.height = '250px';

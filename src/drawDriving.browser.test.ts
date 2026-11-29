@@ -3,7 +3,7 @@ import { cdp } from 'vitest/browser';
 import { buildConformantVrm, buildVrmGlbWithImages } from '../tests/figureFixtures.js';
 import { buildFigureTexturePng } from '../tests/glbBuilder.js';
 import { centreOf, coversSomething, emulateReducedMotion, mouthDepthBelowNose, readPixels, spotsOf, type FaceFeature, type Spot, nextFrame, requestFrameOwn, featuresOfStep, fakeFrameClock, steppedFrameMilliseconds, type FrameClock } from '../tests/browserCanvas.js';
-import { handedFrameTimes } from '../tests/figureWatch.js';
+import { appendWatchCanvas, handedFrameTimes } from '../tests/figureWatch.js';
 import { seededRandom } from '../tests/figureMotionWatch.js';
 import { mount, type FigureHandle } from './draw.js';
 import { figureSignal } from './signals.js';
@@ -112,10 +112,7 @@ describe('a figure driven by the host', () => {
 	}
 
 	async function mountFigure(bytes: Uint8Array = buildConformantVrm()): Promise<{ canvas: HTMLCanvasElement; handle: FigureHandle }> {
-		const canvas = document.createElement('canvas');
-		canvas.style.width = '200px';
-		canvas.style.height = '250px';
-		document.body.append(canvas);
+		const canvas = appendWatchCanvas();
 		canvases.push(canvas);
 		const handle = await mount(canvas, bytes);
 		// Each figure's loop starts once the viewport has reported its canvas, and holds one frame request.

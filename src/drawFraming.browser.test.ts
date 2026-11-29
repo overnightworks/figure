@@ -2,7 +2,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { cdp } from 'vitest/browser';
 import { emulateReducedMotion, readPixels, restorePageVisibility, setPageVisibility, spotsOf, type FaceFeature, type Spot } from '../tests/browserCanvas.js';
 import { buildConformantVrm } from '../tests/figureFixtures.js';
-import { startFigureWatch, type FigureWatch, type WatchedFigure } from '../tests/figureWatch.js';
+import { appendWatchCanvas, startFigureWatch, type FigureWatch, type WatchedFigure } from '../tests/figureWatch.js';
 import { mount, type MountOptions } from './draw.js';
 import { figureFraming, type FigureFraming } from './framings.js';
 
@@ -93,10 +93,7 @@ describe('a figure seen from its face to its whole body', () => {
 	});
 
 	it('draws the first frame in the framing the option names, with no ease', async () => {
-		const canvas = document.createElement('canvas');
-		canvas.style.width = '200px';
-		canvas.style.height = '250px';
-		document.body.append(canvas);
+		const canvas = appendWatchCanvas();
 		const handle = await mount(canvas, buildConformantVrm(), { framing: figureFraming.fullBody });
 		// The buffer still holds the first frame in the task that drew it.
 		const first = eyeSpan(spotsOf(readPixels(canvas), canvas.width, canvas.height));
