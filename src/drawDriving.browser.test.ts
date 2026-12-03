@@ -3,7 +3,7 @@ import { cdp } from 'vitest/browser';
 import { buildConformantVrm, buildVrmGlbWithImages } from '../tests/figureFixtures.js';
 import { buildFigureTexturePng } from '../tests/glbBuilder.js';
 import { centreOf, coversSomething, emulateReducedMotion, mouthDepthBelowNose, readPixels, spotsOf, type FaceFeature, type Spot, nextFrame, requestFrameOwn, featuresOfStep, fakeFrameClock, steppedFrameMilliseconds, type FrameClock } from '../tests/browserCanvas.js';
-import { appendWatchCanvas, handedFrameTimes } from '../tests/figureWatch.js';
+import { appendWatchCanvas, handedFrameTimes, type Picture } from '../tests/figureWatch.js';
 import { seededRandom } from '../tests/figureMotionWatch.js';
 import { mount, type FigureHandle } from './draw.js';
 import { figureSignal } from './signals.js';
@@ -34,15 +34,8 @@ const reducedTraceSamples = 30;
 const settledFromSample = 2;
 /** The most steps of 60 Hz a test lets a nose take to reach where it expects it: ten seconds of the figure's time. */
 const mostSteps = 600;
-/** How many steps of 60 Hz pass between two reads of the nose while a test waits for it, since reading a picture is the costly part of a step. */
+/** How many steps of 60 Hz pass between two reads of the nose while a test waits for it, since analysing the picture for the nose's spots is the costly part of a step. */
 const stepsPerRead = 6;
-
-/** A canvas's drawing buffer as it was read, with its size. */
-interface Picture {
-	readonly width: number;
-	readonly height: number;
-	readonly pixels: Uint8Array;
-}
 
 describe('a figure driven by the host', () => {
 	const canvases: HTMLCanvasElement[] = [];
