@@ -37,7 +37,9 @@ export interface FigureWatch {
 	featuresNow(canvas: HTMLCanvasElement): Promise<Record<FaceFeature, Spot[]>>;
 	/** The face features of the picture the first frame drawn after this call shows on `canvas`, with no frames waited for beyond it. */
 	featuresOfNextFrame(canvas: HTMLCanvasElement): Promise<Record<FaceFeature, Spot[]>>;
-	/** The face features of the picture the figures draw in one more step of 60 Hz: the first call takes the frames over from the page's clock, so every machine sees the same pictures, and `featuresNow` and `featuresOfNextFrame` wait for frames that no longer come. A canvas that has drawn nothing reads as no features. */
+	/** Takes the frames over from the page's clock, so every machine sees the same pictures, and `featuresNow` and `featuresOfNextFrame` wait for frames that no longer come; a test that calls the figure before its first step takes over first, or the page's real frame that the takeover waits for eases the call by the runner's frame time. Taking over again does nothing. */
+	takeOverFrames(): Promise<void>;
+	/** The face features of the picture the figures draw in one more step of 60 Hz; the first call takes the frames over. A canvas that has drawn nothing reads as no features. */
 	featuresOfNextStep(canvas: HTMLCanvasElement): Promise<Record<FaceFeature, Spot[]>>;
 	/** The seconds the frames handed to the figures add up to since the first: the figures' own time, which on a slow runner falls behind the page's. */
 	figureSeconds(): number;
@@ -105,6 +107,8 @@ export function startFigureWatch(slowFrames = false): FigureWatch {
 		if (coversSomething(pixels)) shown.set(canvas, { width: canvas.width, height: canvas.height, pixels });
 	}
 
+	const steppedFrames = async () => (steppedClock ??= await takeOverFrames(frameClock.milliseconds));
+
 	return {
 		async mountFigure(bytes = buildConformantVrm(), options, load, loadRoomBytes) {
 			const canvas = appendWatchCanvas();
@@ -130,10 +134,8 @@ export function startFigureWatch(slowFrames = false): FigureWatch {
 		async featuresOfNextFrame(canvas) {
 			return featuresOfPicture(await this.pictureOfNextFrame(canvas));
 		},
-		async featuresOfNextStep(canvas) {
-			steppedClock ??= await takeOverFrames(frameClock.milliseconds);
-			return featuresOfStep(steppedClock, canvas);
-		},
+		takeOverFrames: async () => void (await steppedFrames()),
+		featuresOfNextStep: async (canvas) => featuresOfStep(await steppedFrames(), canvas),
 		figureSeconds: () => frameClock.seconds(),
 		end() {
 			steppedClock?.restore();

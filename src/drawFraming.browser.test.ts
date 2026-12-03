@@ -122,7 +122,8 @@ describe('a figure seen from its face to its whole body', () => {
 	it('eases to the framing a call names, through pictures between the two, and arrives', async () => {
 		const wide = await spanMountedIn(figureFraming.fullBody);
 		const { canvas, handle } = await mountDrawing();
-		const near = await spanNow(canvas);
+		await watch.takeOverFrames();
+		const near = (await spansUntil(canvas, () => true))[0]!;
 		handle.frame(figureFraming.fullBody);
 		const spans = await spansUntil(canvas, (span) => span <= wide + sameFramingPixels);
 		expect(spans.some((span) => span < near - sameFramingPixels && span > wide + sameFramingPixels)).toBe(true);
@@ -132,7 +133,8 @@ describe('a figure seen from its face to its whole body', () => {
 	it('turns back toward the framing of a call made during a change, from the picture it is in', async () => {
 		const wide = await spanMountedIn(figureFraming.fullBody);
 		const { canvas, handle } = await mountDrawing();
-		const near = await spanNow(canvas);
+		await watch.takeOverFrames();
+		const near = (await spansUntil(canvas, () => true))[0]!;
 		const halfway = (near + wide) / 2;
 		handle.frame(figureFraming.fullBody);
 		const underway = (await spansUntil(canvas, (span) => span < halfway)).at(-1)!;
