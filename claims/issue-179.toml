@@ -1,5 +1,5 @@
 claim_id = "3552778f816a4bc7a2bbf36fe56f57d2"
-agent = "Claude 87763eef-ec7c-4b0e-9d3d-343c42cf0e8a"
+agent = "Claude 98b9bfee-82e8-46d1-b663-90878b6e5ce2"
 role = "builder"
 base = "6cd7c9ad389d08ccfb2c858df90e8496236fdd06"
 branch = "claude/issue-179-the-framing-ease-and-listening-nod-brows"
