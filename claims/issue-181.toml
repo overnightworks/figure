@@ -1,8 +1,0 @@
-claim_id = "be45f0f5c654429ca6a6e3ebd54023e6"
-agent = "Claude 98b9bfee-82e8-46d1-b663-90878b6e5ce2"
-role = "builder"
-base = "6cd7c9ad389d08ccfb2c858df90e8496236fdd06"
-branch = "claude/issue-181-figure-pins-quality-v0-30-0"
-scope = [".github/workflows/ci.yml", ".github/workflows/code-scanning.yml", ".github/workflows/release.yml", "quality/config.toml"]
-opened_commit = "a625c6513609f105a891cd713d7ce9723be1973e"
-whole_reason = "The pin and the findings it turns red move together, or quality check stays red."
