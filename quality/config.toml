@@ -1,18 +1,6 @@
 [gate]
 mandatory_jobs = ["checks"]
 
-[[layout.allow]]
-path = "tests/e2e/stage.spec.ts"
-rule = "test-layout"
-reason = "the browser layer sits beside the Node test builders in tests/, and a root e2e/ would need its own root entry"
-ends = "overnightworks/quality#1102"
-
-[[layout.allow]]
-path = "tests/e2e/check.spec.ts"
-rule = "test-layout"
-reason = "the browser layer sits beside the Node test builders in tests/, and a root e2e/ would need its own root entry"
-ends = "overnightworks/quality#1102"
-
 [[gate.loosened]]
 what = 'size baseline adds ccn src/clipKeyRules.ts locate 16'
 item = "overnightworks/quality#884"
