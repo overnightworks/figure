@@ -1,6 +1,11 @@
 /** The synthetic figure's parts: its skeleton, its two boxes and the packer that lays their data into a binary chunk. */
 
-import { componentType } from '../src/accessorRules.ts';
+/** The glTF component types the builders write, as the integers glTF 2.0 gives them; the builders' own copy, since Node loads them without the production modules. */
+export const componentType = {
+	unsignedByte: 5121,
+	unsignedShort: 5123,
+	float: 5126
+} as const;
 
 export type Vector3 = readonly [number, number, number];
 

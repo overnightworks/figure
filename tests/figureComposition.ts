@@ -7,6 +7,7 @@ import {
 	HEAD_CENTRE,
 	HEAD_HALF_SIZE,
 	figureSkeleton,
+	componentType,
 	inverseBindMatrix,
 	morphDeltas,
 	skinnedBox,
@@ -18,7 +19,6 @@ import {
 	type SkinnedPrimitive,
 	type Vector3
 } from './figureModel.ts';
-import { componentType } from '../src/accessorRules.ts';
 import { SLEEVE_BONES, SLEEVE_SPRING_JOINT, SLEEVE_TIP_BONES, armMeshes, sleeveMeshes } from './figureArms.ts';
 import { faceLookAt, faceMeshes, FACE_MORPH_TARGETS, untexturedColours } from './figureFace.ts';
 

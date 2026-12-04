@@ -68,8 +68,6 @@ describe('a figure driven by the host', () => {
 			});
 	});
 
-	useFakeFrameClock((made) => (clock = made));
-
 	afterEach(async () => {
 		vi.restoreAllMocks();
 		handles.splice(0).forEach((handle) => handle.dispose());
@@ -79,6 +77,9 @@ describe('a figure driven by the host', () => {
 		iframes.splice(0).forEach((frame) => frame.remove());
 		await cdp().send('Emulation.setEmulatedMedia', { features: [] });
 	});
+
+	// Registered after the afterEach above, so the clock restores the wrapper first and that afterEach then leaves the page's own function.
+	useFakeFrameClock((made) => (clock = made));
 
 	/** Keeps the canvas's picture if a frame drew it just now; a canvas whose figure has not drawn this frame holds nothing. */
 	function readIfDrawn(canvas: HTMLCanvasElement): void {

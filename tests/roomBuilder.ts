@@ -1,7 +1,6 @@
 // The conformant synthetic room: a textured floor and a back wall, unlit, the wall drawn by two nodes. The bytes are written here and the check never runs.
 // Node reads this file with its types stripped (scripts/write_conformant_figure.mjs, scripts/measure_budget_figure.mjs), so it imports with the `.ts` extension.
-import { BUFFER_TARGET, BinaryPacker } from './figureModel.ts';
-import { componentType } from '../src/accessorRules.ts';
+import { BUFFER_TARGET, BinaryPacker, componentType } from './figureModel.ts';
 import { buildCompressedImagePng, buildFigureTexturePng, buildGlb, figureTexture, imageSizesFilling, type GlbOptions } from './glbBuilder.ts';
 
 /** What gives the room its colour: a texture, vertex colours, or the floor textured and the wall painted in vertex colours. */

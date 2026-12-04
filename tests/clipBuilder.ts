@@ -1,4 +1,4 @@
-import { componentType } from '../src/accessorRules.js';
+import { componentType } from './figureModel.ts';
 import type { GestureClip } from '../src/gestureClips.js';
 import type { Turn } from '../src/figureMotion.js';
 

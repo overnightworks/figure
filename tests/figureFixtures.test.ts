@@ -1,11 +1,18 @@
 import { describe, expect, it } from 'vitest';
 import { componentType } from '../src/accessorRules.js';
+import { componentType as builderComponentType } from './figureModel.js';
 import { checkFigure } from '../src/check.js';
 import { figureProfile } from '../src/profile.js';
 import { buildVrmGlb, readGlb } from './figureFixtures.js';
 import { buildBudgetVrm } from './glbBuilder.js';
 
 type Json = Record<string, any>;
+
+describe('the builders component types', () => {
+	it('are the production ids the check reads', () => {
+		for (const [name, id] of Object.entries(builderComponentType)) expect(componentType[name as keyof typeof componentType]).toBe(id);
+	});
+});
 
 const { json, binary } = readGlb(buildVrmGlb());
 const vrm = json.extensions.VRMC_vrm;
