@@ -2,8 +2,8 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { cdp } from 'vitest/browser';
 import { buildConformantVrm, buildVrmGlbWithImages } from '../tests/figureFixtures.js';
 import { buildFigureTexturePng } from '../tests/glbBuilder.js';
-import { centreOf, coversSomething, emulateReducedMotion, mouthDepthBelowNose, readPixels, spotsOf, type FaceFeature, type Spot, nextFrame, requestFrameOwn } from '../tests/browserCanvas.js';
-import { handedFrameTimes } from '../tests/figureWatch.js';
+import { centreOf, coversSomething, emulateReducedMotion, mouthDepthBelowNose, readPixels, spotsOf, type FaceFeature, type Spot, nextFrame, requestFrameOwn, featuresOfStep, fakeFrameClock, steppedFrameMilliseconds, type FrameClock } from '../tests/browserCanvas.js';
+import { appendWatchCanvas, handedFrameTimes, type Picture } from '../tests/figureWatch.js';
 import { seededRandom } from '../tests/figureMotionWatch.js';
 import { mount, type FigureHandle } from './draw.js';
 import { figureSignal } from './signals.js';
@@ -24,21 +24,18 @@ const besideFaceEyeSpans = 1.5;
 const settlingFrames = 60;
 /** How many of a figure's first drawn frames the sleeve test compares with the settled one. */
 const earlyFrames = 3;
-/** A nod lifts the nose about 7 px at a canvas 200 wide and brings it back within a few pictures: the test asks for a dip and a return of `nodPixels` each, the return within `nodReturnSamples` pictures. */
+/** A nod lifts the nose about 7 px at a canvas 200 wide and brings it back within its 0.9 seconds: the test asks for a dip and a return of `nodPixels` each, the return within `nodReturnSteps` steps of 60 Hz, half a nod. */
 const nodPixels = 3;
-const nodTraceSamples = 60;
-const nodReturnSamples = 20;
+const nodTraceSteps = 90;
+const nodReturnSteps = 27;
 /** The pictures the reduced-motion test reads with no speaker and again with one: each trace is longer than a nod at 60 frames a second, and the two together are as many frames as the nod test reads, so a slow runner stays within the test's time. */
 const reducedTraceSamples = 30;
 /** The pictures a listening figure takes to reach its pose under reduced motion, after which its nose holds still. */
 const settledFromSample = 2;
-
-/** A canvas's drawing buffer as it was read, with its size. */
-interface Picture {
-	readonly width: number;
-	readonly height: number;
-	readonly pixels: Uint8Array;
-}
+/** The most steps of 60 Hz a test lets a nose take to reach where it expects it: ten seconds of the figure's time. */
+const mostSteps = 600;
+/** How many steps of 60 Hz pass between two reads of the nose while a test waits for it, since analysing the picture for the nose's spots is the costly part of a step. */
+const stepsPerRead = 6;
 
 describe('a figure driven by the host', () => {
 	const canvases: HTMLCanvasElement[] = [];
@@ -50,6 +47,8 @@ describe('a figure driven by the host', () => {
 	/** What each watched canvas held when the figure last drew it, read in the frame's own task, where the buffer still holds the picture. */
 	const shown = new Map<HTMLCanvasElement, Picture>();
 	let frames = 0;
+	/** The clock that steps the figures' frames, standing before a figure mounts so its own time starts at its first frame and runs only as the steps move it; undefined for a test that needs the page's frames. */
+	let clock: FrameClock | undefined;
 	/** The canvas whose next drawn picture a test waits for, and that picture once the figure drew it. */
 	let firstFrameWaited: { canvas: HTMLCanvasElement; picture?: Picture } | undefined;
 
@@ -67,12 +66,14 @@ describe('a figure driven by the host', () => {
 				frames++;
 				canvases.forEach(readIfDrawn);
 			});
+		clock = fakeFrameClock();
 	});
 
 	afterEach(async () => {
-		window.requestAnimationFrame = requestFrameOwn;
 		vi.restoreAllMocks();
 		handles.splice(0).forEach((handle) => handle.dispose());
+		clock?.restore();
+		window.requestAnimationFrame = requestFrameOwn;
 		canvases.splice(0).forEach((canvas) => canvas.remove());
 		speakers.splice(0).forEach((speaker) => speaker.remove());
 		iframes.splice(0).forEach((frame) => frame.remove());
@@ -90,23 +91,34 @@ describe('a figure driven by the host', () => {
 		if (early.length < earlyFrames) shownEarly.set(canvas, [...early, picture]);
 	}
 
+	/** Hands the frames back to the page's clock, for a test that watches what a figure that ended draws. */
+	function useThePagesFrames(): void {
+		clock?.restore();
+		clock = undefined;
+	}
+
+	/** Moves the stepped clock on by one frame and keeps what each canvas drew in it. */
+	function step(): void {
+		clock!.advance(steppedFrameMilliseconds);
+		frames++;
+		canvases.forEach(readIfDrawn);
+	}
+
 	async function mountFigure(bytes: Uint8Array = buildConformantVrm()): Promise<{ canvas: HTMLCanvasElement; handle: FigureHandle }> {
-		const canvas = document.createElement('canvas');
-		canvas.style.width = '200px';
-		canvas.style.height = '250px';
-		document.body.append(canvas);
+		const canvas = appendWatchCanvas();
 		canvases.push(canvas);
 		const handle = await mount(canvas, bytes);
+		// Each figure's loop starts once the viewport has reported its canvas, and holds one frame request.
+		if (clock !== undefined) await vi.waitFor(() => expect(clock!.pending).toBe(canvases.length), { timeout: 5000 });
 		// The figure draws once before `mount` returns; the buffer still holds that first frame in the task that drew it.
 		readIfDrawn(canvas);
 		handles.push(handle);
 		return { canvas, handle };
 	}
 
-	/** The features as the latest frame of `canvas` shows them, once the figure has drawn after `afterFrame`. */
+	/** The features as the latest frame of `canvas` shows them, after stepping until the figure has drawn after `afterFrame`. */
 	async function featuresAfter(canvas: HTMLCanvasElement, afterFrame: number): Promise<Record<FaceFeature, Spot[]>> {
-		await vi.waitFor(() => expect(frames).toBeGreaterThan(afterFrame), { timeout: 5000 });
-		await vi.waitFor(() => expect(shown.get(canvas)).toBeDefined());
+		while (frames <= afterFrame) step();
 		const { pixels, width, height } = shown.get(canvas)!;
 		return spotsOf(pixels, width, height);
 	}
@@ -115,6 +127,13 @@ describe('a figure driven by the host', () => {
 	async function noseAfter(canvas: HTMLCanvasElement, afterFrame: number): Promise<Spot> {
 		const nose = centreOf((await featuresAfter(canvas, afterFrame)).nose);
 		if (nose.count === 0) throw new Error('the nose is not on the canvas');
+		return nose;
+	}
+
+	/** The nose after stepping until `reached` holds for it, or until `mostSteps` steps have passed; a nose that never reached it is what the caller's expectation then reports. */
+	async function noseUntil(canvas: HTMLCanvasElement, reached: (nose: Spot) => boolean, steps = mostSteps): Promise<Spot> {
+		let nose = await noseAfter(canvas, frames + stepsPerRead - 1);
+		for (let taken = stepsPerRead; taken < steps && !reached(nose); taken += stepsPerRead) nose = await noseAfter(canvas, frames + stepsPerRead - 1);
 		return nose;
 	}
 
@@ -184,7 +203,7 @@ describe('a figure driven by the host', () => {
 	it('draws the sleeves in their first frames where they rest after settling, under reduced motion', async () => {
 		await emulateReducedMotion();
 		const { canvas } = await mountFigure();
-		await vi.waitFor(() => expect(shownEarly.get(canvas)).toHaveLength(earlyFrames));
+		while ((shownEarly.get(canvas)?.length ?? 0) < earlyFrames) step();
 		const early = shownEarly.get(canvas)!.map(({ pixels, width, height }) => spotsOf(pixels, width, height).sleeve);
 		const settled = (await featuresAfter(canvas, frames + settlingFrames)).sleeve;
 
@@ -214,7 +233,8 @@ describe('a figure driven by the host', () => {
 		const awaited: { canvas: HTMLCanvasElement; picture?: Picture } = { canvas };
 		firstFrameWaited = awaited;
 		act();
-		await vi.waitFor(() => expect(awaited.picture).toBeDefined(), { timeout: 5000 });
+		step();
+		expect(awaited.picture).toBeDefined();
 		const { pixels, width, height } = awaited.picture!;
 		return centreOf(spotsOf(pixels, width, height).nose);
 	}
@@ -224,18 +244,12 @@ describe('a figure driven by the host', () => {
 		const resting = await noseNow(canvas);
 
 		handle.think(true);
-		await vi.waitFor(async () => {
-			const nose = await noseNow(canvas);
-			expect(nose.x).toBeLessThan(resting.x - turnedPixels.side);
-			expect(nose.y).toBeLessThan(resting.y - turnedPixels.up);
-		}, { timeout: 10000 });
+		const thinking = await noseUntil(canvas, (nose) => nose.x < resting.x - turnedPixels.side && nose.y < resting.y - turnedPixels.up);
+		expect(thinking.x).toBeLessThan(resting.x - turnedPixels.side);
+		expect(thinking.y).toBeLessThan(resting.y - turnedPixels.up);
 
 		handle.think(false);
-		await vi.waitFor(async () => {
-			const nose = await noseNow(canvas);
-			expect(Math.abs(nose.x - resting.x)).toBeLessThan(backPixels);
-			expect(Math.abs(nose.y - resting.y)).toBeLessThan(backPixels);
-		}, { timeout: 10000 });
+		expectNear(await noseUntil(canvas, (nose) => isNear(nose, resting)), resting);
 	});
 
 	it('shows the thinking look at the next frame under reduced motion, and leaves it at the next frame', async () => {
@@ -287,17 +301,17 @@ describe('a figure driven by the host', () => {
 	const level = 100;
 
 	it.each([
-		['left', farLeft, -1],
-		['right', farRight, 1]
+		['left', farLeft, -1 as const],
+		['right', farRight, 1 as const]
 	])('turns the nose toward a speaker on the %s, and back when nobody speaks', async (_, x, side) => {
 		const { canvas, handle } = await mountFigure();
 		const resting = await noseNow(canvas);
 
 		handle.listen(speakerAt(x, level));
-		await vi.waitFor(async () => expect(((await noseNow(canvas)).x - resting.x) * side).toBeGreaterThan(turnedPixels.side), { timeout: 10000 });
+		expectTurnedTo(await noseUntil(canvas, (nose) => (nose.x - resting.x) * side > turnedPixels.side), resting, side);
 
 		handle.listen(null);
-		await vi.waitFor(async () => expect(Math.abs((await noseNow(canvas)).x - resting.x)).toBeLessThan(backPixels), { timeout: 10000 });
+		expectNear(await noseUntil(canvas, (nose) => isNear(nose, resting)), resting);
 	});
 
 	it('follows an element that moves, with no call', async () => {
@@ -305,11 +319,11 @@ describe('a figure driven by the host', () => {
 		const resting = await noseNow(canvas);
 		const speaker = speakerAt(farLeft, level);
 		handle.listen(speaker);
-		await vi.waitFor(async () => expect((await noseNow(canvas)).x).toBeLessThan(resting.x - turnedPixels.side), { timeout: 10000 });
+		expectTurnedTo(await noseUntil(canvas, (nose) => nose.x < resting.x - turnedPixels.side), resting, -1);
 
 		speaker.style.left = `${farRight}px`;
 
-		await vi.waitFor(async () => expect((await noseNow(canvas)).x).toBeGreaterThan(resting.x + turnedPixels.side), { timeout: 10000 });
+		expectTurnedTo(await noseUntil(canvas, (nose) => nose.x > resting.x + turnedPixels.side), resting, 1);
 	});
 
 	it('turns toward a speaker above and looks up at the next frame under reduced motion', async () => {
@@ -393,6 +407,10 @@ describe('a figure driven by the host', () => {
 		expect((nose.x - resting.x) * side).toBeGreaterThan(turnedPixels.side);
 	}
 
+	function isNear(nose: Spot, expected: Spot): boolean {
+		return Math.abs(nose.x - expected.x) < backPixels && Math.abs(nose.y - expected.y) < backPixels;
+	}
+
 	function expectNear(nose: Spot, expected: Spot): void {
 		expect(Math.abs(nose.x - expected.x)).toBeLessThan(backPixels);
 		expect(Math.abs(nose.y - expected.y)).toBeLessThan(backPixels);
@@ -402,7 +420,7 @@ describe('a figure driven by the host', () => {
 	async function expectNoseBackAfterChange(canvas: HTMLCanvasElement, reduced: boolean, act: () => void, expected: Spot): Promise<void> {
 		const nose = await noseAfterChange(canvas, reduced, act);
 		if (reduced) return expectNear(nose, expected);
-		await vi.waitFor(async () => expectNear(await noseNow(canvas), expected), { timeout: glanceHoldMilliseconds });
+		expectNear(await noseUntil(canvas, (current) => isNear(current, expected), Math.ceil(glanceHoldMilliseconds / steppedFrameMilliseconds)), expected);
 	}
 
 	describe.each(boxlessSpeakers)('a speaker made boxless by %s', (_, makeSpeaker) => {
@@ -562,9 +580,10 @@ describe('a figure driven by the host', () => {
 		['refused', new Uint8Array([1, 2, 3])],
 		['lost', undefined]
 	])('does nothing on a figure that ended with %s when told of a speaker', async (ending, bytes) => {
+		useThePagesFrames();
 		const { canvas, handle } = await mountFigure(bytes);
 		if (ending === figureSignal.lost) {
-			await noseNow(canvas);
+			await vi.waitFor(() => expect(shown.get(canvas)).toBeDefined());
 			canvas.getContext('webgl2')!.getExtension('WEBGL_lose_context')!.loseContext();
 			await vi.waitFor(() => expect(handle.signal).toBe(figureSignal.lost));
 		}
@@ -603,9 +622,10 @@ describe('a figure driven by the host', () => {
 		['refused', new Uint8Array([1, 2, 3])],
 		['lost', undefined]
 	])('does nothing on a figure that ended with %s and throws nothing', async (ending, bytes) => {
+		useThePagesFrames();
 		const { canvas, handle } = await mountFigure(bytes);
 		if (ending === figureSignal.lost) {
-			await noseNow(canvas);
+			await vi.waitFor(() => expect(shown.get(canvas)).toBeDefined());
 			canvas.getContext('webgl2')!.getExtension('WEBGL_lose_context')!.loseContext();
 			await vi.waitFor(() => expect(handle.signal).toBe(figureSignal.lost));
 		}
@@ -622,14 +642,14 @@ describe('a figure driven by the host', () => {
 
 	it('nods while a speaker is set: the nose dips and comes back within a nod', async () => {
 		const { canvas, handle } = await mountFigure();
-		// The first nod starts at the first frame after listen, and its clock advances at most `longestStepSeconds` a frame, so on a slow machine it is a handful of frames long: the nose at rest is read before listen, not from the trace's first picture, which may already lie inside the nod.
-		const resting = (await noseNow(canvas)).y;
+		const noseAfterStep = () => centreOf(featuresOfStep(clock!, canvas).nose).y;
+		const resting = noseAfterStep();
 		handle.listen(speakerOnCentre(canvas));
-		const trace = await noseTrace(canvas, nodTraceSamples);
+		const trace = Array.from({ length: nodTraceSteps }, noseAfterStep);
 
 		const peak = trace.indexOf(Math.max(...trace));
 		expect(trace[peak]! - resting).toBeGreaterThanOrEqual(nodPixels);
-		expect(trace[peak]! - Math.min(...trace.slice(peak, peak + nodReturnSamples))).toBeGreaterThanOrEqual(nodPixels);
+		expect(trace[peak]! - Math.min(...trace.slice(peak, peak + nodReturnSteps))).toBeGreaterThanOrEqual(nodPixels);
 	});
 
 	it('does not nod under reduced motion, with no speaker or with one', async () => {
