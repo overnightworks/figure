@@ -3,5 +3,6 @@ agent = "Claude 98b9bfee-82e8-46d1-b663-90878b6e5ce2"
 role = "builder"
 base = "dae79703edbbd134c329ee12b99a4b320a74202e"
 branch = "claude/issue-190-motion-tests-read-the-ease-rates"
-scope = ["src/figureMotion.test.ts", "src/figureMotion.ts", "src/figureMotionEyes.test.ts"]
+scope = ["src/figureMotion.test.ts", "src/figureMotion.ts", "src/figureMotionEyes.test.ts", "tests/figureMotionWatch.ts"]
 opened_commit = "63bf02bb51770454fbe5800e8b4996f9e8344784"
+whole_reason = "The motion tests and their shared watch read one owner's constants; splitting them would leave half the copies."
