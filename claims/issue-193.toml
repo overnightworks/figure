@@ -1,0 +1,7 @@
+claim_id = "41568d530925487bbff9fe0b95c5dc12"
+agent = "Claude 98b9bfee-82e8-46d1-b663-90878b6e5ce2"
+role = "builder"
+base = "81da638ad9d031883b0f8ba917b18f5a16c8d843"
+branch = "claude/issue-193-voice-nod-from-its-owner"
+scope = ["src/figureMotion.test.ts", "src/figureMotion.ts"]
+opened_commit = "333b20013182471ce1970d51af3402d98187ee97"
