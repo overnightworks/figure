@@ -42,15 +42,12 @@ export async function showFigure(canvas: HTMLCanvasElement, figureUrl: string, s
 }
 ```
 
-`mount` never rejects, and the first signal has reached `onSignal` before it resolves. The returned `FigureHandle` has
-`signal`, `dispose()`, `think(working)`, `listen(speaker)`, `speak(sentence)`, `gesture(name)`, `frame(name)` and `room(bytes)`; the app reports facts
-and the figure decides its motion. A sentence's mouth follows the loudness of its voice, or, where the app also passes the sounds the speech service timed for
-the answer and the player's played position (`speak({ voice, sounds })`), the sound itself: the lips close on m, b and p, and the voice's own mouth goes on wherever no known sound covers the moment. Each method's behaviour, including its edge cases, is the doc comment of
-`FigureHandle` in `src/mountOptions.ts`, which ships in the package's types, as does `MountOptions`, whose `gestures`
-option takes a persona's own `.vrma` clip for a key of `figureGesture` (`wave` today). The gesture names are the keys of
-`figureGesture`, exported from the package root; the `framing` option and `frame(name)` take a key of `figureFraming`
-(`face`, `shoulders`, `upperBody`, `fullBody`; `shoulders` is the default), which the figure eases to during a call and cuts to under
-reduced motion; the `room` option and `room(bytes)` take a room's bytes, or null to remove it (see below); the moods are the `FigureMood` type from `overnightworks-figure/draw` and the `moods` of `vocabulary.json`.
+`mount` never rejects, and the first signal has reached `onSignal` before it resolves. The app reports facts through the
+returned `FigureHandle` (`think`, `listen`, `speak`, `gesture`, `frame`, `room`, `dispose`) and the figure decides its motion.
+`speak({ voice, sounds })` takes the sounds the speech service timed, and the lips then follow them. Each method's behaviour,
+including its edge cases, is the doc comment of `FigureHandle` in `src/mountOptions.ts`; the options are the doc comments of
+`MountOptions` there, and both ship in the package's types. The names the options and methods take are the keys of
+`figureGesture` and `figureFraming` (exported from the package root) and the moods of `FigureMood` (from `overnightworks-figure/draw`).
 
 | Signal | Means | The app |
 |---|---|---|
@@ -58,16 +55,14 @@ reduced motion; the `room` option and `room(bytes)` take a room's bytes, or null
 | `unsupported` | the canvas gives no WebGL 2 context | shows its symbol |
 | `refused` | the check refused the bytes, or loading or drawing failed | shows its symbol |
 | `lost` | the canvas's WebGL context was lost, while the figure loaded or after it was drawn | shows its symbol |
-| `slow` | the median of the last 40 frame intervals is over 55 ms, so the figure is too heavy for this device | shows its symbol |
+| `slow` | the figure's frames are too slow for this device (`src/frameTimeGuard.ts`) | shows its symbol |
 
 `unsupported`, `refused`, `lost` and `slow` end the figure for good: nothing is drawn after them and the package does
 not restore. An app that wants the figure again mounts it on a fresh canvas, because a canvas whose context was lost or
 freed cannot give another.
 
 **The app owns** the canvas and its CSS size, the fetch of the bytes, its symbol and `dispose`. **The package does** the
-rest: it sizes the drawing buffer to the canvas's client size times the device pixel ratio (at most 2) in every frame,
-poses and animates the figure, honours the page's reduced-motion setting, and draws only while the page is visible and the
-canvas is in the viewport. It never writes the canvas's `style` and adds no element to the page.
+rest, never writes the canvas's `style` and adds no element to the page.
 
 The page may run under a strict script policy (no inline script, no `eval`, no network beyond its own origin); under it
 the app sizes its canvas through `canvas.style` from script, and `img-src` needs `blob:`. The exact policy the package is
@@ -86,17 +81,16 @@ https://github.com/overnightworks/figure/releases/download/v<version>/overnightw
 pnpm add https://github.com/overnightworks/figure/releases/download/v0.11.0/overnightworks-figure-0.11.0.tgz
 ```
 
-pnpm writes the tarball's `sha512-` integrity into `pnpm-lock.yaml` when it downloads the tarball. The value to compare
-stands at the top of the release's notes, below it the gzip size of a bundle that only checks and of one that also mounts.
-npm takes the same URL and records the same integrity.
+pnpm records the tarball's `sha512-` integrity in `pnpm-lock.yaml`; the value to compare stands at the top of the release's
+notes, below it the gzip size of a bundle that only checks and of one that also mounts.
 
 The package brings `three`, `@pixiv/three-vrm` and `@pixiv/three-vrm-animation` as dependencies. Only
 `overnightworks-figure/draw` imports them: a consumer that only checks (the package root, `overnightworks-figure/codes`,
 `overnightworks-figure/profile` or the command) loads nothing of three.
 
-`overnightworks-figure/vocabulary.json` is `{"version": 1, "gestures": [...], "framings": [...], "moods": [...]}`, the keys of `figureGesture`
-and `figureFraming` and the values of `figureMood` in their declared order; the build writes it from those sets. `version` rises only on a
-breaking change, a new key is additive, so read the keys you know and ignore the others. Import it with
+`overnightworks-figure/vocabulary.json` is `{"version": 1, "gestures": [...], "framings": [...], "moods": [...]}`, written by the
+build from `figureGesture`, `figureFraming` and `figureMood`. `version` rises only on a breaking change and a new key is
+additive, so read the keys you know. Import it with
 `import vocabulary from 'overnightworks-figure/vocabulary.json' with { type: 'json' }`.
 
 ## Exit codes
@@ -113,24 +107,18 @@ the exit codes are the contract; the wording of a line is not.
 ## Refusal codes and profiles
 
 The closed set of refusal codes, each with its description, is `refusalDescriptions` in `src/codes.ts`, exported as
-`overnightworks-figure/codes`. A refusal may also carry a text naming what it found, which the command prints after the
-code. The profile's values (allowed extensions, budgets, presets, licence values) are `figureProfile`, `clipProfile` and
-`roomProfile` in `src/profile.ts`, exported as `overnightworks-figure/profile`; the budgets stand on a measurement in
-headless Chromium (`scripts/measure_budget_figure.mjs`).
+`overnightworks-figure/codes`; a refusal may carry a text naming what it found, which the command prints after the code. The
+profile's values are `figureProfile`, `clipProfile` and `roomProfile` in `src/profile.ts`, exported as
+`overnightworks-figure/profile`; the budgets stand on a measurement in headless Chromium (`scripts/measure_budget_figure.mjs`).
 
-- A clip is a `.vrma` file: a GLB of `VRMC_vrm_animation` 1.0 with a humanoid of the 15 required bones, a scene, at least
-  one animation and no mesh or image. Tracks are float and not sparse; the first animation plays. A track for the head,
-  neck, eyes, jaw, legs, expressions, look-at or hips passes the check and is dropped when a clip plays.
-- A room is one static GLB with a scene and meshes under nodes, and no skin, animation, camera or morph target. Every
-  material carries `KHR_materials_unlit` and every primitive names a material, because the room carries its own light.
-  Its budgets are provisional until a room is drawn on a phone.
+- A clip is a `.vrma` file: `VRMC_vrm_animation` 1.0 with the required humanoid, at least one animation and no mesh or image.
+  A track for a bone a gesture does not own passes the check and is dropped when a clip plays.
+- A room is one static GLB of meshes under nodes with unlit materials, because the room carries its own light.
 - A room follows a convention the check does not judge: metres, +Y up, the floor at y = 0, the figure at the origin facing
   +Z, and the side toward the camera open or back-face culled. A room that breaks it shows wrongly and corrupts nothing.
-  The camera stands in front of the figure and sees 20 m at most, so nothing of a room deeper than that shows.
-- A room is drawn behind the figure in all four framings and does not change them. `mount` does not wait for it: the
-  figure is `drawn` first, and the room is judged by `checkRoom`, parsed and shown in the frame after. `room(bytes)` replaces
-  it during a call, as a cut once the new one has parsed, and `room(null)` removes it. A room that is refused or fails to load
-  leaves the transparent canvas and gives no signal; the last call wins. A room is static and stays under reduced motion.
+  The camera sees 20 m at most.
+- A room is drawn behind the figure in every framing, after `drawn`: `mount` does not wait for it. `room(bytes)` replaces it
+  during a call, `room(null)` removes it, and a room that is refused or fails to load gives no signal. A room is static.
 
 ## Develop
 
