@@ -1,0 +1,7 @@
+claim_id = "1cd77c232b994781a5d6a248bcdc6474"
+agent = "Claude 98b9bfee-82e8-46d1-b663-90878b6e5ce2"
+role = "builder"
+base = "81da638ad9d031883b0f8ba917b18f5a16c8d843"
+branch = "claude/issue-192-still-mouth-check-holds-on-any-runner"
+scope = ["src/drawSpeaking.browser.test.ts", "tests/browserCanvas.ts", "tests/mouthReader.ts"]
+opened_commit = "da06b59661fbfbe970a8fe0fe68d4a8b23f7fcc8"
