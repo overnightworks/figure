@@ -137,6 +137,8 @@ export interface FrameClock {
 	readonly pending: number;
 	/** Moves the time on by `milliseconds` and runs the frames pending before the move, each with the new time. */
 	advance(milliseconds: number): void;
+	/** Sets the time the next `advance` counts from, with no frame run. */
+	setTime(milliseconds: number): void;
 	/** Gives back the real `performance.now` and frame functions. */
 	restore(): void;
 }
@@ -176,10 +178,34 @@ export function fakeFrameClock(startMilliseconds = 0): FrameClock {
 			pending = new Map();
 			for (const callback of due) callback(now);
 		},
+		setTime(milliseconds) {
+			now = milliseconds;
+		},
 		restore() {
 			performance.now = realNow;
 			window.requestAnimationFrame = realRequestFrame;
 			window.cancelAnimationFrame = realCancelFrame;
 		}
 	};
+}
+
+/** The milliseconds one step of a stepped clock lasts: a frame at 60 Hz. */
+export const steppedFrameMilliseconds = 1000 / 60;
+
+/**
+ * Takes the figures' frames over from the page's clock: a fake clock that the test steps. A frame the page's clock still holds for the figure
+ * runs before the first step, so the figure's next request lands on the fake; the clock then stands at `figureMilliseconds()`, the time of the
+ * figure's last frame, so its first step lasts one step like every other and not as long as the figure's frames fell behind the page's.
+ */
+export async function takeOverFrames(figureMilliseconds: () => number = () => performance.now()): Promise<FrameClock> {
+	const clock = fakeFrameClock(performance.now());
+	await nextFrame();
+	clock.setTime(figureMilliseconds());
+	return clock;
+}
+
+/** Moves a stepped clock on by one frame at 60 Hz and returns the face features of what the figure drew on `canvas` in that step; a canvas that holds nothing yet reads as empty. */
+export function featuresOfStep(clock: FrameClock, canvas: HTMLCanvasElement): Record<FaceFeature, Spot[]> {
+	clock.advance(steppedFrameMilliseconds);
+	return spotsOf(readPixels(canvas), canvas.width, canvas.height);
 }
