@@ -149,9 +149,9 @@ const moodLean: Readonly<Record<FigureMood, { head: number; roll: number; chest:
 const trunkShare = { spine: 0.4, chest: 0.6 };
 const shoulderShare = 0.5;
 const noMood: MoodWeights = { happy: 0, angry: 0, sad: 0, relaxed: 0, surprised: 0 };
-/** The head turns half the gaze's yaw, three quarters of it while listening, and tilts 0.55 of its pitch; the look-at turns 2.4 times the gaze. */
+/** The head turns a share of the gaze's yaw, a larger one while listening, and tilts a share of its pitch; the look-at turns `lookGain` times the gaze. */
 export const headShare = { yaw: 0.5, listeningYaw: 0.75, pitch: 0.55 };
-/** The look-at turns 2.4 times the gaze plus the eyes' jump, and no further than 90 degrees either way, so a turn never looks over the shoulder. */
+/** The look-at turns this many times the gaze plus the eyes' jump, and no further than 90 degrees either way, so a turn never looks over the shoulder. */
 export const lookGain = 2.4;
 const lookReachDegrees = 90;
 /** The listening nod: a half sine of `durationSeconds` to a forward pitch of `peakRadians`, and the seconds from one nod's start to the next's, drawn from `gapSeconds`. */

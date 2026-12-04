@@ -42,7 +42,7 @@ describe('the figure motion', () => {
 		expect(poses.at(-1)!.look.pitch).toBeCloseTo(thinkingLook.pitch, 1);
 	});
 
-	it('eases the head into the thinking turn as the picture does, a share of 1 - e^(-4 t) after t seconds', () => {
+	it('eases the head into the thinking turn as the picture does, a share of 1 - e^(-rate t) after t seconds at the thinking rate', () => {
 		const poses = watch(300, () => thinking);
 
 		[0.25, 0.5, 1].forEach((seconds) => {
@@ -65,7 +65,7 @@ describe('the figure motion', () => {
 		expect(posture.roll).toBeCloseTo(thinkingPosture.roll, 3);
 	});
 
-	it('eases the head toward the thinking gaze at 7 a second and does not jump to it, a share of 1 - e^(-7 t) after t seconds', () => {
+	it('eases the head toward the thinking gaze at the yaw rate and does not jump to it, a share of 1 - e^(-rate t) after t seconds', () => {
 		const resting = watch(100, () => idle);
 		const poses = watch(100, () => thinking);
 
@@ -185,7 +185,7 @@ describe('the figure motion while someone speaks', () => {
 		expect(head.pitch).toBeCloseTo((-9 * Math.PI * headShare.pitch) / 180 + listeningLean.head, 9);
 	});
 
-	it('eases the head\'s yaw toward the speaker at 5 a second, a share of 1 - e^(-5 t) after t seconds', () => {
+	it('eases the head\'s yaw toward the speaker at the listening yaw rate, a share of 1 - e^(-rate t) after t seconds', () => {
 		const poses = watch(300, () => idle, false, () => speakerLeft);
 		const resting = watch(300, () => idle);
 
@@ -196,7 +196,7 @@ describe('the figure motion while someone speaks', () => {
 		});
 	});
 
-	it('eases the head\'s pitch toward the speaker at 6 a second as it does for any gaze, under the lean', () => {
+	it('eases the head\'s pitch toward the speaker at the pitch rate as it does for any gaze, under the lean', () => {
 		const poses = watch(100, () => idle, false, () => ({ across: 0, down: -0.5 }));
 		const resting = watch(100, () => idle);
 		const seconds = 0.5;
@@ -221,7 +221,7 @@ describe('the figure motion while someone speaks', () => {
 		});
 	});
 
-	it('leans out at 3 a second and turns back when the speaker is gone', () => {
+	it('leans out at the lean ease rate and turns back when the speaker is gone', () => {
 		const poses = watch(1000, () => idle, false, (frame) => (frame < 500 ? speakerLeft : null));
 
 		const leanAtLeft = poses[499]!.trunkLean;
@@ -540,7 +540,7 @@ describe('the figure motion while the agent speaks', () => {
 		expect(Math.max(...beyond.slice(atSecond(2)))).toBeCloseTo(0.045, 3);
 	});
 
-	it('eases the level at 12 a second toward the sum of the eased weights', () => {
+	it('eases the level at the voice level rate toward the sum of the eased weights', () => {
 		const still = watch(30, () => speaking);
 		const followed = watch(30, () => speaking, false, () => null, () => aa);
 		const second = 0.1;
@@ -584,7 +584,7 @@ describe('the figure motion while the agent speaks a mood', () => {
 	const mixedMouth: VowelWeights = { aa: 0.9, ih: 0.3, ou: 0.5, ee: 0.2, oh: 0.7 };
 	const stillMouthWeights: VowelWeights = { aa: 0, ih: 0, ou: 0, ee: 0, oh: 0 };
 
-	it.each(moods)('eases the weight of %s up to its peak at 9 a second: a share of 1 - e^(-9 t) of the peak after t seconds', (mood) => {
+	it.each(moods)('eases the weight of %s up to its peak at the mood rise rate: a share of 1 - e^(-rate t) of the peak after t seconds', (mood) => {
 		const poses = watch(100, () => speakingMood(mood));
 		const peak = peakOf(mood);
 
@@ -596,7 +596,7 @@ describe('the figure motion while the agent speaks a mood', () => {
 		moods.filter((other) => other !== mood).forEach((other) => expect(poses[99]!.mood[other]).toBe(0));
 	});
 
-	it.each(moods)('eases the weight of %s down at 4 a second once the agent stops: a share of e^(-4 t) is left after t seconds', (mood) => {
+	it.each(moods)('eases the weight of %s down at the mood fall rate once the agent stops: a share of e^(-rate t) is left after t seconds', (mood) => {
 		const poses = watch(600, (frame) => (frame < 300 ? speakingMood(mood) : { ...idle, mood }));
 		const peak = poses[299]!.mood[mood];
 
@@ -614,7 +614,7 @@ describe('the figure motion while the agent speaks a mood', () => {
 		expect(watch(300, () => ({ ...thinkingAndSpeaking, mood: 'sad' }))[299]!.mood.sad).toBeCloseTo(peakOf('sad'), 9);
 	});
 
-	it('cross-fades to another mood: the first falls at 4 a second while the second rises at 9', () => {
+	it('cross-fades to another mood: the first falls at the mood fall rate while the second rises at the mood rise rate', () => {
 		const poses = watch(400, (frame) => speakingMood(frame < 200 ? 'happy' : 'angry'));
 		const settled = poses[199]!.mood.happy;
 

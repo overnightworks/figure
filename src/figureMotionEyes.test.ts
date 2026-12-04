@@ -6,8 +6,8 @@ import { atSecond, blinkStartsOf, frameSeconds, idle, idleLife, speaking, speake
 describe('the figure motion\'s eyes', () => {
 	describe('leading the head', () => {
 		it.each([
-			['yaw toward a speaker on the left', 'yaw', speakerLeft, -48, (-20 * Math.PI * headShare.listeningYaw) / 180, 0],
-			['pitch toward a speaker above', 'pitch', { across: 0, down: -0.5 }, 21.6, (-9 * Math.PI * headShare.pitch) / 180, listeningLean.head]
+			['yaw toward a speaker on the left', 'yaw', speakerLeft, -20 * lookGain, (-20 * Math.PI * headShare.listeningYaw) / 180, 0],
+			['pitch toward a speaker above', 'pitch', { across: 0, down: -0.5 }, 9 * lookGain, (-9 * Math.PI * headShare.pitch) / 180, listeningLean.head]
 		] as const)('has the look-at at 90 percent of its settled angle in %s while the head\'s turn is below half of its own', (_name, axis, speaker, settledLook, settledHead, leanPitch) => {
 			const eyes = idleLife(100);
 			const poses = watch(100, () => idle, false, () => speaker);
