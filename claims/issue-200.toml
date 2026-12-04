@@ -1,0 +1,7 @@
+claim_id = "949e889e91104738ade532979e568c85"
+agent = "Claude 22b60458-0579-4783-a112-0988f0b7c4fd"
+role = "builder"
+base = "71d21e2960c0628a928d4882fd3ffbeedc132a7d"
+branch = "claude/issue-200-figure-pins-quality-v0-32-0"
+scope = [".github/workflows/ci.yml", ".github/workflows/code-scanning.yml", ".github/workflows/release.yml"]
+opened_commit = "114f8e94af0e84b7a4397dfb3f96881ccb0ed0be"
