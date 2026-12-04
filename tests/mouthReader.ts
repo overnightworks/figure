@@ -37,14 +37,30 @@ function pictureOf(features: Awaited<ReturnType<FigureWatch['featuresNow']>>): M
 
 /** The readings of a test's watch, which `watch` hands over when they are read, as a test starts its watch only in `beforeEach`. */
 export function mouthReader(watch: () => FigureWatch) {
+	/** The watch whose frames the test stepped, if it did: a test's watch is a new one, so the next test reads the page's frames again. */
+	let steppedWatch: FigureWatch | undefined;
+
+	/** Takes the frames over from the page's clock, before the figure is mounted; from then on every reading is of the next step at 60 Hz, which no runner's speed changes, as the figure's idle time (its glance and blink) is then the same on every one. */
+	async function stepFrames(): Promise<void> {
+		steppedWatch = watch();
+		await steppedWatch.takeOverFrames();
+	}
+
+	/** The face features of the figure's next picture: of the next step once the frames are stepped, otherwise after the page's next frames. */
+	async function featuresNow(canvas: HTMLCanvasElement) {
+		if (steppedWatch !== watch()) return watch().featuresNow(canvas);
+		await vi.waitFor(() => expect(watch().framesPending()).toBeGreaterThan(0), { timeout: 5000 });
+		return watch().featuresOfNextStep(canvas);
+	}
+
 	/** The rows the mouth covers in the figure's next picture. */
 	async function mouthNow(canvas: HTMLCanvasElement): Promise<number> {
-		return mouthRows(await watch().featuresNow(canvas));
+		return mouthRows(await featuresNow(canvas));
 	}
 
 	/** The mouth and the nose in the figure's next picture. */
 	async function pictureNow(canvas: HTMLCanvasElement): Promise<MouthPicture> {
-		return pictureOf(await watch().featuresNow(canvas));
+		return pictureOf(await featuresNow(canvas));
 	}
 
 	/** The mouth and the nose in the picture of the first frame drawn after this call, with no frames waited for beyond it. */
@@ -70,5 +86,5 @@ export function mouthReader(watch: () => FigureWatch) {
 		return byRows[Math.floor(byRows.length / 2)]!;
 	}
 
-	return { mouthNow, pictureNow, pictureOfNextFrame, waitForMouth, restingMouth };
+	return { stepFrames, mouthNow, pictureNow, pictureOfNextFrame, waitForMouth, restingMouth };
 }

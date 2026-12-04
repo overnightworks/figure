@@ -41,6 +41,8 @@ export interface FigureWatch {
 	takeOverFrames(): Promise<void>;
 	/** The face features of the picture the figures draw in one more step of 60 Hz; the first call takes the frames over. A canvas that has drawn nothing reads as no features. */
 	featuresOfNextStep(canvas: HTMLCanvasElement): Promise<Record<FaceFeature, Spot[]>>;
+	/** The frames the figures have asked for on the stepped clock and not yet had run: none while a figure's loop has not started, which the page's rendering update starts, and no step draws before it has. */
+	framesPending(): number;
 	/** The seconds the frames handed to the figures add up to since the first: the figures' own time, which on a slow runner falls behind the page's. */
 	figureSeconds(): number;
 	/** Stops reading, disposes the figures and removes their canvases. */
@@ -146,6 +148,7 @@ export function startFigureWatch(slowFrames = false): FigureWatch {
 		},
 		takeOverFrames: async () => void (await steppedFrames()),
 		featuresOfNextStep: async (canvas) => featuresOfStep(await steppedFrames(), canvas),
+		framesPending: () => steppedClock?.pending ?? 0,
 		figureSeconds: () => frameClock.seconds(),
 		end() {
 			steppedClock?.restore();

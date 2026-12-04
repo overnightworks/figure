@@ -26,7 +26,7 @@ const level = 100;
 
 describe('a figure whose agent speaks', () => {
 	let watch: FigureWatch;
-	const { mouthNow, pictureNow, waitForMouth, restingMouth } = mouthReader(() => watch);
+	const { stepFrames, mouthNow, pictureNow, waitForMouth, restingMouth } = mouthReader(() => watch);
 	const contexts: AudioContext[] = [];
 	const voices: SyntheticVoice[] = [];
 	const speakers: HTMLElement[] = [];
@@ -97,8 +97,9 @@ describe('a figure whose agent speaks', () => {
 		return speaker;
 	}
 
-	/** A figure mounted with a running context and the analysers it makes. */
-	async function figureWithContext(): Promise<{ canvas: HTMLCanvasElement; handle: FigureHandle; context: AudioContext; analysers: () => AnalyserNode[] }> {
+	/** A figure mounted with a running context and the analysers it makes; with `stepped` its frames are the 60 Hz steps the readings take, from before the mount. */
+	async function figureWithContext(stepped = false): Promise<{ canvas: HTMLCanvasElement; handle: FigureHandle; context: AudioContext; analysers: () => AnalyserNode[] }> {
+		if (stepped) await stepFrames();
 		const context = await runningContext();
 		const analysers = analysersOf(context);
 		return { ...(await watch.mountFigure()), context, analysers };
@@ -135,7 +136,7 @@ describe('a figure whose agent speaks', () => {
 		});
 
 		it('keeps the mouth closed for silence on a tapped voice and for speak({})', async () => {
-			const { canvas, handle, context, analysers } = await figureWithContext();
+			const { canvas, handle, context, analysers } = await figureWithContext(true);
 			const resting = await restingMouth(canvas);
 
 			handle.speak({ voice: voiceOn(context, mouthShape.aa, 0) });
@@ -236,7 +237,7 @@ describe('a figure whose agent speaks', () => {
 		});
 
 		it('does not read a suspended context, and follows the voice once the context runs', async () => {
-			const { canvas, handle, context } = await figureWithContext();
+			const { canvas, handle, context } = await figureWithContext(true);
 			const resting = await restingMouth(canvas);
 			await context.suspend();
 
@@ -248,7 +249,7 @@ describe('a figure whose agent speaks', () => {
 		});
 
 		it('closes the mouth while a context that was running is suspended, and opens it again once the context runs', async () => {
-			const { canvas, handle, context } = await figureWithContext();
+			const { canvas, handle, context } = await figureWithContext(true);
 			const resting = await restingMouth(canvas);
 			handle.speak({ voice: voiceOn(context, mouthShape.aa) });
 			await waitForMouth(canvas, (rows) => rows >= resting.rows + openedRows);
@@ -289,7 +290,7 @@ describe('a figure whose agent speaks', () => {
 		];
 
 		it.each(faults)('speaks with a still mouth and throws nothing for %s', async (_, arrange) => {
-			const { canvas, handle, context } = await figureWithContext();
+			const { canvas, handle, context } = await figureWithContext(true);
 			const resting = await restingMouth(canvas);
 			const voice = arrange(context);
 
@@ -300,7 +301,7 @@ describe('a figure whose agent speaks', () => {
 		});
 
 		it('speaks with a still mouth and makes no analyser on a closed context', async () => {
-			const { canvas, handle, context, analysers } = await figureWithContext();
+			const { canvas, handle, context, analysers } = await figureWithContext(true);
 			const resting = await restingMouth(canvas);
 			const voice = voiceOn(context, mouthShape.aa);
 			await context.close();
@@ -311,7 +312,7 @@ describe('a figure whose agent speaks', () => {
 		});
 
 		it('releases a voice whose analyser cannot be read, with a still mouth and the figure still drawn', async () => {
-			const { canvas, handle, context } = await figureWithContext();
+			const { canvas, handle, context } = await figureWithContext(true);
 			const resting = await restingMouth(canvas);
 			const realCreate = AudioContext.prototype.createAnalyser.bind(context);
 			const unreadable: AnalyserNode[] = [];
