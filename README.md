@@ -81,7 +81,7 @@ https://github.com/overnightworks/figure/releases/download/v<version>/overnightw
 pnpm add https://github.com/overnightworks/figure/releases/download/v0.11.0/overnightworks-figure-0.11.0.tgz
 ```
 
-pnpm records the tarball's `sha512-` integrity in `pnpm-lock.yaml`; the value to compare stands at the top of the release's
+pnpm records the tarball's `sha512-` integrity in `pnpm-lock.yaml`, and npm takes the same URL; the value to compare stands at the top of the release's
 notes, below it the gzip size of a bundle that only checks and of one that also mounts.
 
 The package brings `three`, `@pixiv/three-vrm` and `@pixiv/three-vrm-animation` as dependencies. Only

@@ -149,7 +149,7 @@ The check's rules run in the fixed order of `src/check.ts`: the container (lengt
 
 ## 4. Deployment View
 
-The build is `tsc`, then `scripts/write_vocabulary.mjs`, then `scripts/write_command_shebang.mjs`, which writes the shebang into `dist/bin.js`, the target of the `figure` command. `prepack` runs the build, so `pnpm pack` yields a tarball whose command runs in Node and whose modules a bundler takes. The package is private: nothing goes to npm.
+The build is `tsc`, then `scripts/write_vocabulary.mjs`, then `scripts/write_command_shebang.mjs`, which writes the shebang into `dist/bin.js`, the target of the `figure` command. `prepack` runs the build, so `pnpm pack` yields a tarball whose command runs in Node and whose modules a bundler takes. Imports resolve as a bundler does (three-vrm's types need it); `tests/tsconfig.node.json` checks `bin.ts`'s modules under NodeNext. The package is private: nothing goes to npm.
 
 A release is made by dispatching `.github/workflows/release.yml` with a version: quality's gate judges the commit, the build packs the tarball and proves it with `scripts/check_packed_tarball.sh`, and quality's tag job publishes it, alone, on an immutable release. quality's `docs/release.md` owns the path.
 
