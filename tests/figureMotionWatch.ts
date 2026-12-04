@@ -1,5 +1,5 @@
 // What the figure motion's tests share to watch a figure frame by frame: a seeded source of chance, the facts, and the poses of a run.
-import { createFigureMotion, type FigureFacts, type FigurePose, type SpeakerOffset } from '../src/figureMotion.js';
+import { createFigureMotion, lookGain, lookReachDegrees, type FigureFacts, type FigurePose, type SpeakerOffset } from '../src/figureMotion.js';
 import { gestureClips } from '../src/gestureClips.js';
 import type { FigureGesture } from '../src/gestures.js';
 import { createIdleMotion } from '../src/idleMotion.js';
@@ -28,8 +28,12 @@ export const thinkingAndSpeaking: FigureFacts = { thinking: true, speaking: true
 
 /** A speaker at the picture's full reach to the left, in half-viewport shares from the canvas's centre. */
 export const speakerLeft: SpeakerOffset = { across: -0.5, down: 0 };
-/** The picture's thinking look, in the units the pose uses: the gaze 18 degrees to the side and 13 up, the look-at turning 2.4 times that. */
-export const thinkingLook = { yaw: -43.2, pitch: 31.2 };
+/** Where the look-at turns, in degrees, for a gaze of `gazeDegrees`: `lookGain` times it, and no further than the look's reach either way. */
+export const lookAtTurn = (gazeDegrees: number): number => Math.max(-lookReachDegrees, Math.min(lookReachDegrees, gazeDegrees * lookGain));
+/** The picture's thinking look, in the units the pose uses: the gaze 18 degrees to the side and 13 up, and the look-at turning to it. */
+export const thinkingLook = { yaw: lookAtTurn(-18), pitch: lookAtTurn(13) };
+/** The look-at's yaw toward `speakerLeft`, whose gaze is 20 degrees to the left. */
+export const speakerLeftLookYaw = lookAtTurn(-20);
 /** The head's own turn at the picture's thinking look with the sway at rest: half the gaze's yaw and 0.55 of its pitch, in radians. */
 export const thinkingHead = { yaw: -0.15708, pitch: -0.12479, roll: 0 };
 

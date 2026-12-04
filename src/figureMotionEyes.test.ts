@@ -1,19 +1,19 @@
 import { describe, expect, it } from 'vitest';
-import type { FigurePose, SpeakerOffset } from './figureMotion.js';
+import { headShare, listeningLean, lookGain, easing, type FigurePose, type SpeakerOffset } from './figureMotion.js';
 import { eyeJumpReach } from './idleMotion.js';
-import { atSecond, blinkStartsOf, frameSeconds, idle, idleLife, speaking, speakerLeft, thinking, thinkingHead, thinkingLook, watch } from '../tests/figureMotionWatch.js';
+import { atSecond, blinkStartsOf, frameSeconds, idle, idleLife, lookAtTurn, speaking, speakerLeft, speakerLeftLookYaw, thinking, thinkingHead, thinkingLook, watch } from '../tests/figureMotionWatch.js';
 
 describe('the figure motion\'s eyes', () => {
 	describe('leading the head', () => {
 		it.each([
-			['yaw toward a speaker on the left', 'yaw', speakerLeft, -48, (-20 * Math.PI * 0.75) / 180, 0],
-			['pitch toward a speaker above', 'pitch', { across: 0, down: -0.5 }, 21.6, (-9 * Math.PI * 0.55) / 180, 0.04]
+			['yaw toward a speaker on the left', 'yaw', speakerLeft, lookAtTurn(-20), (-20 * Math.PI * headShare.listeningYaw) / 180, 0],
+			['pitch toward a speaker above', 'pitch', { across: 0, down: -0.5 }, lookAtTurn(9), (-9 * Math.PI * headShare.pitch) / 180, listeningLean.head]
 		] as const)('has the look-at at 90 percent of its settled angle in %s while the head\'s turn is below half of its own', (_name, axis, speaker, settledLook, settledHead, leanPitch) => {
 			const eyes = idleLife(100);
 			const poses = watch(100, () => idle, false, () => speaker);
 			const resting = watch(100, () => idle);
 			const arrived = poses.findIndex((pose, frame) => (pose.look[axis] - eyes[frame]!.eyes[axis]) / settledLook >= 0.9);
-			const lean = leanPitch * (1 - Math.exp(-3 * (arrived + 1) * frameSeconds));
+			const lean = leanPitch * (1 - Math.exp(-easing.lean * (arrived + 1) * frameSeconds));
 			const turned = poses[arrived]!.head[axis] - resting[arrived]!.head[axis] - (axis === 'pitch' ? lean : 0);
 
 			expect(arrived).toBeGreaterThanOrEqual(0);
@@ -86,7 +86,7 @@ describe('the figure motion\'s eyes', () => {
 
 		expect(jumping.length).toBeGreaterThan(20);
 		jumping.forEach((step) => expect(step.head).toBeLessThan(3e-4));
-		poses.forEach((pose) => expect(Math.abs(pose.look.yaw + 48)).toBeLessThanOrEqual(eyeJumpReach.yaw + 1e-3));
+		poses.forEach((pose) => expect(Math.abs(pose.look.yaw - speakerLeftLookYaw)).toBeLessThanOrEqual(eyeJumpReach.yaw + 1e-3));
 	});
 
 	it('holds the thinking look with no jump of the eyes', () => {
@@ -101,7 +101,7 @@ describe('the figure motion\'s eyes', () => {
 	it('jumps the eyes less while the agent speaks than at rest, and still a little', () => {
 		const glances = idleLife(6000).map((pose) => pose.glance);
 		const steady = (frame: number) => glances.slice(frame - 60, frame + 1).every((glance) => glance.yaw === glances[frame]!.yaw && glance.pitch === glances[frame]!.pitch);
-		const deviation = (pose: FigurePose, frame: number) => Math.abs(pose.look.yaw - glances[frame]!.yaw * 2.4);
+		const deviation = (pose: FigurePose, frame: number) => Math.abs(pose.look.yaw - glances[frame]!.yaw * lookGain);
 		const idling = watch(6000, () => idle);
 		const speakingNow = watch(6000, () => speaking);
 		const frames = idling.flatMap((pose, frame) => (frame >= 60 && steady(frame) && deviation(pose, frame) > 0.5 ? [frame] : []));
