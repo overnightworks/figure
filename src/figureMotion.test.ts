@@ -554,7 +554,7 @@ describe('the figure motion while the agent speaks', () => {
 		const still = watch(600, () => speaking);
 		const nod = nodOf(watch(600, () => speaking, false, () => null, (frame) => (frame < 300 ? aa : null)), still);
 
-		expect(Math.max(...nod.slice(250, 300).map(Math.abs))).toBeGreaterThan(0.04);
+		expect(Math.max(...nod.slice(250, 300).map(Math.abs))).toBeGreaterThan(0.5 * voiceNod.peakRadians);
 		expect(Math.max(...nod.slice(500).map(Math.abs))).toBeLessThan(1e-6);
 	});
 
