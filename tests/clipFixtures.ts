@@ -1,3 +1,4 @@
+import { componentType } from '../src/accessorRules.js';
 import { clipProfile } from '../src/profile.js';
 import { clipParts, conformantTrack, type ClipTrack, type Quaternion } from './clipBuilder.js';
 import { buildGlb, type GlbOptions } from './glbBuilder.js';
@@ -73,9 +74,6 @@ export const forbiddenClipContent = ['meshes', 'skins', 'materials', 'textures',
 export const timesAccessor = 0;
 export const rotationsAccessor = 1;
 
-const SHORT = 5122;
-const UNSIGNED_INT = 5125;
-
 /** A change that makes a clip a counter-example, with the one code the check gives for it. */
 export type ClipRefusalCase = readonly [name: string, change: (json: ClipJson) => void, code: 'gltf_invalid' | 'clip_track_not_allowed'];
 
@@ -86,13 +84,13 @@ export const rejectedAccessorShapes: readonly ClipRefusalCase[] = [
 	['a sampler output that names no accessor', (json) => (json.animations[0].samplers[0].output = 99), 'gltf_invalid'],
 	['times that are not SCALAR', (json) => (json.accessors[timesAccessor].type = 'VEC3'), 'gltf_invalid'],
 	['rotations that are not VEC4', (json) => (json.accessors[rotationsAccessor].type = 'SCALAR'), 'gltf_invalid'],
-	['times that are not float', (json) => (json.accessors[timesAccessor].componentType = SHORT), 'gltf_invalid'],
-	['rotations of a component type glTF gives no rotation', (json) => (json.accessors[rotationsAccessor].componentType = UNSIGNED_INT), 'gltf_invalid'],
+	['times that are not float', (json) => (json.accessors[timesAccessor].componentType = componentType.short), 'gltf_invalid'],
+	['rotations of a component type glTF gives no rotation', (json) => (json.accessors[rotationsAccessor].componentType = componentType.unsignedInt), 'gltf_invalid'],
 	[
 		'translations of a component type other than float',
 		(json) => {
 			retarget(json, nodeOf('hips'), 'translation');
-			json.accessors[rotationsAccessor].componentType = SHORT;
+			json.accessors[rotationsAccessor].componentType = componentType.short;
 		},
 		'gltf_invalid'
 	],
@@ -134,7 +132,7 @@ export const rejectedAccessorShapes: readonly ClipRefusalCase[] = [
 	['an interpolation whose count does not fit', (json) => (json.animations[0].samplers[0].interpolation = 'CUBICSPLINE'), 'gltf_invalid'],
 	['a sparse accessor', (json) => (json.accessors[rotationsAccessor].sparse = { count: 1 }), 'clip_track_not_allowed'],
 	['an accessor without a buffer view', (json) => delete json.accessors[rotationsAccessor].bufferView, 'clip_track_not_allowed'],
-	['normalised integer rotations', (json) => (json.accessors[rotationsAccessor].componentType = SHORT), 'clip_track_not_allowed']
+	['normalised integer rotations', (json) => (json.accessors[rotationsAccessor].componentType = componentType.short), 'clip_track_not_allowed']
 ];
 
 const secondAnimation = (track: Partial<ClipTrack>): readonly (readonly ClipTrack[])[] => [[conformantTrack()], [{ ...conformantTrack(), ...track }]];

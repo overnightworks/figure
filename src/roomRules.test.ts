@@ -1,4 +1,5 @@
 import { describe, expect, it } from 'vitest';
+import { componentType } from './accessorRules.js';
 import { checkRoom } from './check.js';
 import { buildRoomGlb, type RoomLook, type RoomVariant } from '../tests/roomBuilder.js';
 import { invalidReferenceCases } from '../tests/roomCases.js';
@@ -144,7 +145,7 @@ describe('the room rules', () => {
 		});
 
 		it('passes an accessor of each componentType glTF defines', () => {
-			const types = [5120, 5121, 5122, 5123, 5125, 5126];
+			const types = Object.values(componentType);
 			expect(types.map((type) => codesOf((json) => (json.accessors[json.meshes[0].primitives[0].indices].componentType = type)))).toEqual(types.map(() => []));
 		});
 

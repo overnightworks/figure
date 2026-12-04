@@ -1,5 +1,12 @@
 /** The synthetic figure's parts: its skeleton, its two boxes and the packer that lays their data into a binary chunk. */
 
+/** The glTF component types the builders write, as the integers glTF 2.0 gives them; the builders' own copy, since Node loads them without the production modules. */
+export const componentType = {
+	unsignedByte: 5121,
+	unsignedShort: 5123,
+	float: 5126
+} as const;
+
 export type Vector3 = readonly [number, number, number];
 
 export interface Bone {
@@ -188,24 +195,23 @@ export function inverseBindMatrix(position: Vector3): number[] {
 	return [1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1, 0, -position[0], -position[1], -position[2], 1];
 }
 
-export const COMPONENT_TYPE = { unsignedByte: 5121, unsignedShort: 5123, float: 5126 } as const;
 export const BUFFER_TARGET = { vertexAttributes: 34962, indices: 34963 } as const;
 
-const BYTES_PER_COMPONENT = { [COMPONENT_TYPE.unsignedByte]: 1, [COMPONENT_TYPE.unsignedShort]: 2, [COMPONENT_TYPE.float]: 4 } as const;
+const BYTES_PER_COMPONENT = { [componentType.unsignedByte]: 1, [componentType.unsignedShort]: 2, [componentType.float]: 4 } as const;
 const COMPONENTS_PER_TYPE = { SCALAR: 1, VEC2: 2, VEC3: 3, VEC4: 4, MAT4: 16 } as const;
 const ALIGNMENT_BYTES = 4;
 
 export type ComponentType = keyof typeof BYTES_PER_COMPONENT;
 
-function encode(values: readonly number[], componentType: ComponentType): Uint8Array {
-	const bytes = new Uint8Array(values.length * BYTES_PER_COMPONENT[componentType]);
+function encode(values: readonly number[], type: ComponentType): Uint8Array {
+	const bytes = new Uint8Array(values.length * BYTES_PER_COMPONENT[type]);
 	const view = new DataView(bytes.buffer);
 	const write = {
-		[COMPONENT_TYPE.unsignedByte]: (offset: number, value: number) => view.setUint8(offset, value),
-		[COMPONENT_TYPE.unsignedShort]: (offset: number, value: number) => view.setUint16(offset, value, true),
-		[COMPONENT_TYPE.float]: (offset: number, value: number) => view.setFloat32(offset, value, true)
-	}[componentType];
-	values.forEach((value, index) => write(index * BYTES_PER_COMPONENT[componentType], value));
+		[componentType.unsignedByte]: (offset: number, value: number) => view.setUint8(offset, value),
+		[componentType.unsignedShort]: (offset: number, value: number) => view.setUint16(offset, value, true),
+		[componentType.float]: (offset: number, value: number) => view.setFloat32(offset, value, true)
+	}[type];
+	values.forEach((value, index) => write(index * BYTES_PER_COMPONENT[type], value));
 	return bytes;
 }
 
