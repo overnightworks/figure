@@ -3,6 +3,6 @@ agent = "Claude 98b9bfee-82e8-46d1-b663-90878b6e5ce2"
 role = "builder"
 base = "9b42f9c937356fe930564205351f7dfeda24079b"
 branch = "claude/issue-188-test-side-owners-for-the-component-type"
-scope = ["src/accessorRules.ts", "src/budgetRules.test.ts", "src/draw.browser.test.ts", "src/drawDriving.browser.test.ts", "src/roomRules.test.ts", "tests/browserCanvas.ts", "tests/clipBuilder.ts", "tests/clipFixtures.ts", "tests/figureFixtures.test.ts", "tests/figureModel.ts"]
+scope = ["src/accessorRules.ts", "src/budgetRules.test.ts", "src/draw.browser.test.ts", "src/drawDriving.browser.test.ts", "src/roomRules.test.ts", "tests/browserCanvas.ts", "tests/clipBuilder.ts", "tests/clipFixtures.ts", "tests/figureComposition.ts", "tests/figureFixtures.test.ts", "tests/figureModel.ts", "tests/roomBuilder.ts"]
 opened_commit = "305971b892ff1ae7886a8f48217759a1e8352c47"
 whole_reason = "Two test-side owners, each replacing copies spread over several test files; splitting them would only double the review."
