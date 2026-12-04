@@ -1,8 +1,8 @@
 import { describe, expect, it } from 'vitest';
 import { figureMood, mouthShape, type FigureMood, type MouthShape } from './expressions.js';
 import { eyeJumpReach } from './idleMotion.js';
-import { createFigureMotion, easing, headShare, listeningLean, lookGain, spreadPosture, type FigureFacts, type FigurePose } from './figureMotion.js';
-import { atSecond, frameSeconds, idle, ownClip, seededRandom, seed, speaking, speakerLeft, thinking, thinkingAndSpeaking, thinkingHead, thinkingLook, watch } from '../tests/figureMotionWatch.js';
+import { createFigureMotion, easing, headShare, listeningLean, lookGain, lookReachDegrees, spreadPosture, type FigureFacts, type FigurePose } from './figureMotion.js';
+import { atSecond, frameSeconds, idle, ownClip, seededRandom, seed, speaking, speakerLeft, thinking, thinkingAndSpeaking, thinkingHead, thinkingLook, lookAtTurn, speakerLeftLookYaw, watch } from '../tests/figureMotionWatch.js';
 import type { MouthGoal } from './soundMouth.js';
 import type { VowelWeights } from './vowelWeights.js';
 
@@ -165,12 +165,12 @@ describe('the figure motion', () => {
 
 describe('the figure motion while someone speaks', () => {
 	it.each([
-		['left', { across: -0.5, down: 0 }, { yaw: -48, pitch: 0 }],
-		['right', { across: 0.25, down: 0 }, { yaw: 24, pitch: 0 }],
-		['above', { across: 0, down: -0.5 }, { yaw: 0, pitch: 21.6 }],
-		['below', { across: 0, down: 0.25 }, { yaw: 0, pitch: -10.8 }],
-		['beyond the clamp to the right and below', { across: 7, down: 3 }, { yaw: 90, pitch: -43.2 }],
-		['beyond the clamp to the left and above', { across: -2, down: -9 }, { yaw: -90, pitch: 43.2 }]
+		['left', { across: -0.5, down: 0 }, { yaw: lookAtTurn(-20), pitch: 0 }],
+		['right', { across: 0.25, down: 0 }, { yaw: lookAtTurn(10), pitch: 0 }],
+		['above', { across: 0, down: -0.5 }, { yaw: 0, pitch: lookAtTurn(9) }],
+		['below', { across: 0, down: 0.25 }, { yaw: 0, pitch: lookAtTurn(-4.5) }],
+		['beyond the clamp to the right and below', { across: 7, down: 3 }, { yaw: lookReachDegrees, pitch: lookAtTurn(-18) }],
+		['beyond the clamp to the left and above', { across: -2, down: -9 }, { yaw: -lookReachDegrees, pitch: lookAtTurn(18) }]
 	])('turns the gaze toward a speaker %s by 40 degrees of yaw and 18 of pitch for the whole half viewport, and the look-at lookGain times that up to 90 degrees', (_, speaker, look) => {
 		const { look: settled } = watch(10, () => idle, true, () => speaker).at(-1)!;
 
@@ -227,7 +227,7 @@ describe('the figure motion while someone speaks', () => {
 		const leanAtLeft = poses[499]!.trunkLean;
 		expect(poses[atSecond(5.5)]!.trunkLean).toBeCloseTo(leanAtLeft * Math.exp(-easing.lean * 0.5), 9);
 		expect(poses.at(-1)!.trunkLean).toBeCloseTo(0, 3);
-		expect(poses.at(-1)!.look.yaw).not.toBeCloseTo(-48, 0);
+		expect(poses.at(-1)!.look.yaw).not.toBeCloseTo(speakerLeftLookYaw, 0);
 	});
 
 	it('leaves the figure as it is when nobody speaks and no lean is asked', () => {
@@ -243,7 +243,7 @@ describe('the figure motion while someone speaks', () => {
 		expect(poses[1499]!.look.pitch).toBeCloseTo(thinkingLook.pitch, 6);
 		expect(poses[1499]!.head.yaw).toBeCloseTo(thinkingHead.yaw, 6);
 		expect(poses[1499]!.trunkLean).toBeCloseTo(0, 3);
-		expect(poses[1500]!.look.yaw).toBeCloseTo(-48, 6);
+		expect(poses[1500]!.look.yaw).toBeCloseTo(speakerLeftLookYaw, 6);
 		expect(poses[1500]!.head.yaw).toBeCloseTo((-20 * Math.PI * headShare.listeningYaw) / 180, 6);
 	});
 
@@ -251,7 +251,7 @@ describe('the figure motion while someone speaks', () => {
 		const poses = watch(200, (frame) => (frame < 100 ? thinking : idle), true, (frame) => (frame < 50 ? null : speakerLeft));
 
 		expect(poses[99]!.look.yaw).toBeCloseTo(thinkingLook.yaw, 6);
-		expect(poses[100]!.look.yaw).toBeCloseTo(-48, 6);
+		expect(poses[100]!.look.yaw).toBeCloseTo(speakerLeftLookYaw, 6);
 	});
 
 	it('keeps the idle glance off while it listens, and breath, sway and blink going', () => {
@@ -259,7 +259,7 @@ describe('the figure motion while someone speaks', () => {
 		const listening = watch(6000, () => idle, false, () => speakerLeft);
 
 		expect(idling.some((pose) => Math.abs(pose.look.yaw) > 5)).toBe(true);
-		listening.slice(atSecond(10)).forEach((pose) => expect(Math.abs(pose.look.yaw + 48)).toBeLessThanOrEqual(eyeJumpReach.yaw + 1e-3));
+		listening.slice(atSecond(10)).forEach((pose) => expect(Math.abs(pose.look.yaw - speakerLeftLookYaw)).toBeLessThanOrEqual(eyeJumpReach.yaw + 1e-3));
 		listening.forEach((pose, frame) => expect(pose.breath).toBeCloseTo(idling[frame]!.breath, 12));
 		expect(listening.findIndex((pose) => pose.blink > 0)).toBe(idling.findIndex((pose) => pose.blink > 0));
 		expect(new Set(listening.slice(atSecond(10)).map((pose) => pose.head.roll)).size).toBeGreaterThan(100);
@@ -278,13 +278,13 @@ describe('the figure motion while someone speaks', () => {
 		expect(poses[9]!.look.yaw).toBe(0);
 		expect(poses[9]!.trunkLean).toBe(0);
 		[10, 19].forEach((frame) => {
-			expect(poses[frame]!.look.yaw).toBeCloseTo(-48, 9);
+			expect(poses[frame]!.look.yaw).toBeCloseTo(speakerLeftLookYaw, 9);
 			expect(poses[frame]!.trunkLean).toBeCloseTo(listeningLean.trunk, 9);
 			expect(poses[frame]!.head.pitch).toBeCloseTo(listeningLean.head, 9);
 		});
 		[20, 29].forEach((frame) => {
-			expect(poses[frame]!.look.yaw).toBeCloseTo(48, 9);
-			expect(poses[frame]!.look.pitch).toBeCloseTo(-21.6, 9);
+			expect(poses[frame]!.look.yaw).toBeCloseTo(-speakerLeftLookYaw, 9);
+			expect(poses[frame]!.look.pitch).toBeCloseTo(lookAtTurn(-9), 9);
 		});
 		expect(poses[30]!.look.yaw).toBe(0);
 		expect(poses[30]!.trunkLean).toBe(0);
@@ -395,7 +395,7 @@ describe('the figure motion while the agent speaks', () => {
 		expect(poses[9]!.posture.roll).toBe(0);
 		expect(poses[10]!.look.yaw).toBeCloseTo(thinkingLook.yaw, 6);
 		expect(poses[10]!.posture.roll).toBeCloseTo(thinkingPosture.roll, 6);
-		expect(poses[20]!.look.yaw).toBeCloseTo(-48, 6);
+		expect(poses[20]!.look.yaw).toBeCloseTo(speakerLeftLookYaw, 6);
 		expect(poses[20]!.posture.roll).toBe(0);
 		expect(poses[20]!.trunkLean).toBeCloseTo(listeningLean.trunk, 9);
 	});

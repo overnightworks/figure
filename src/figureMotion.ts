@@ -22,8 +22,8 @@ import { silence, type VowelWeights } from './vowelWeights.js';
  * the chin, the forearm folding ahead of the upper arm. The listening look is the gaze toward the speaker, the head's larger
  * share of its yaw, the slower yaw and the lean, and a nod every 2.5 to 5 seconds, which `spreadPosture` shares between neck
  * and head. Under reduced motion the pose is reached and left at once, and no nod comes. The speaking look is the five mouth
- * weights easing at 38 a second up and 22 down, and the head nodding with the voice by the weights' eased level. A mood the sentence
- * names shows while the agent speaks: its weight eases toward its peak at 9 a second and away at 4, the mouth's weights shrink to 0.72 of
+ * weights easing at `easing.mouthRise` up and `easing.mouthFall` down, and the head nodding with the voice by the weights' eased level. A mood the sentence
+ * names shows while the agent speaks: its weight eases toward its peak at `easing.moodRise` and away at `easing.moodFall`, the mouth's weights shrink to 0.72 of
  * themselves while any mood is shown, and each mood leans the head, the trunk and the shoulders by its own share of fixed offsets. A
  * gesture the host asks for starts at the next frame and runs its clip's length on the clock the motion owns, the step of every other
  * blend; the pose names it and its seconds, and the clip over the base pose is the frame's, and while one plays the base pose's arm
@@ -153,7 +153,7 @@ const noMood: MoodWeights = { happy: 0, angry: 0, sad: 0, relaxed: 0, surprised:
 export const headShare = { yaw: 0.5, listeningYaw: 0.75, pitch: 0.55 };
 /** The look-at turns this many times the gaze plus the eyes' jump, and no further than 90 degrees either way, so a turn never looks over the shoulder. */
 export const lookGain = 2.4;
-const lookReachDegrees = 90;
+export const lookReachDegrees = 90;
 /** The listening nod: a half sine of `durationSeconds` to a forward pitch of `peakRadians`, and the seconds from one nod's start to the next's, drawn from `gapSeconds`. */
 const nod = { durationSeconds: 0.9, peakRadians: 0.09, gapSeconds: [2.5, 5] as const };
 
@@ -302,9 +302,9 @@ interface MouthMotion {
 }
 
 /**
- * The mouth's easing: each weight toward its goal at 38 a second while it rises and 22 while it falls, or, while the goal is closed lips, at 80 a second or the pace
+ * The mouth's easing: each weight toward its goal at `easing.mouthRise` while it rises and `easing.mouthFall` while it falls, or, while the goal is closed lips, at `easing.lipsClose` or the pace
  * that has them closed by the sound's end; a goal marked as following closed lips, in the frame after a closing frame which left time on the sound, closes the lips at once and
- * takes that goal in the frame after, so a frame that skips the sound's end leaves them closed, while any other goal, the analyser's included, eases from the shape the mouth has; the level of the eased weights' sum at 12 a second, and the head's nod with the voice from the level, which reduced motion leaves out.
+ * takes that goal in the frame after, so a frame that skips the sound's end leaves them closed, while any other goal, the analyser's included, eases from the shape the mouth has; the level of the eased weights' sum at `easing.voiceLevel`, and the head's nod with the voice from the level, which reduced motion leaves out.
  */
 function createMouth(): MouthMotion {
 	let weights = silence;
@@ -342,7 +342,7 @@ interface MoodMotion {
 }
 
 /**
- * The moods' easing: each weight toward its peak at 9 a second while the sentence has that mood and toward zero at 4
+ * The moods' easing: each weight toward its peak at `easing.moodRise` while the sentence has that mood and toward zero at `easing.moodFall`
  * otherwise, and the posture each adds by its weight's share of its peak. A goal that is no key of `figureMood` matches none.
  */
 function createMood(): MoodMotion {
