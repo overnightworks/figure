@@ -2,24 +2,25 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { cdp } from 'vitest/browser';
 import { emulateReducedMotion, readPixels, restorePageVisibility, setPageVisibility, spotsOf, type FaceFeature, type Spot } from '../tests/browserCanvas.js';
 import { buildConformantVrm } from '../tests/figureFixtures.js';
-import { startFigureWatch, type FigureWatch, type WatchedFigure } from '../tests/figureWatch.js';
+import { appendWatchCanvas, startFigureWatch, type FigureWatch, type WatchedFigure } from '../tests/figureWatch.js';
 import { mount, type MountOptions } from './draw.js';
 import { figureFraming, type FigureFraming } from './framings.js';
 
 /** How many pixels the span between the outer edges of the eyes, at a canvas 200 wide, may differ between two pictures of one framing: the idle glance turns the head a little. */
 const sameFramingPixels = 4;
-/** The pictures watched after a change, enough seconds for it to arrive. */
-const arrivalTimeoutMilliseconds = 8000;
+/** The steps of 60 Hz watched after a change, enough seconds for it to arrive. */
+const arrivalSteps = 8 * 60;
 /** The figure's own seconds a framing may take to settle. */
 const settleSeconds = 8;
 /** How far the eye span may move between two pictures for a framing to count as arrived. */
 const settledPixels = 1;
 const framingsWidestLast = [figureFraming.face, figureFraming.shoulders, figureFraming.upperBody, figureFraming.fullBody];
 
-/** The span between the outer edges of the eyes in a picture: the narrower the framing, the wider the span. */
-function eyeSpan(features: Record<FaceFeature, Spot[]>): number {
+/** The span between the outer edges of the eyes in a picture: the narrower the framing, the wider the span; a picture that shows no eye, or the one column of a lid still closing, has no span. */
+function eyeSpan(features: Record<FaceFeature, Spot[]>): number | undefined {
 	const columns = features.eye.map((spot) => spot.x);
-	return Math.max(...columns) - Math.min(...columns);
+	const span = Math.max(...columns) - Math.min(...columns);
+	return span > sameFramingPixels ? span : undefined;
 }
 
 describe('a figure seen from its face to its whole body', () => {
@@ -35,22 +36,43 @@ describe('a figure seen from its face to its whole body', () => {
 		await cdp().send('Emulation.setEmulatedMedia', { features: [] });
 	});
 
-	/** The eye span of the picture a figure mounted in `framing` shows once it has stopped changing; a picture with no eyes (a blink) is skipped, and the wait counts the figure's own seconds. */
+	/** The eye span of the picture a figure mounted in `framing` shows once it has stopped changing; a picture without both eyes (a blink) is skipped, and the wait counts the figure's own seconds. The figure ends and its canvas leaves the page, so the canvases a test mounts next stay in the viewport, where a figure draws. */
 	async function spanMountedIn(framing?: unknown): Promise<number> {
-		const { canvas } = await watch.mountFigure(undefined, { framing: framing as FigureFraming });
-		const start = watch.figureSeconds();
-		let previous: number | undefined;
-		while (watch.figureSeconds() - start < settleSeconds) {
-			const features = await watch.featuresNow(canvas);
-			if (features.eye.length === 0) {
-				previous = undefined;
-				continue;
+		const { canvas, handle } = await watch.mountFigure(undefined, { framing: framing as FigureFraming });
+		try {
+			const start = watch.figureSeconds();
+			let previous: number | undefined;
+			while (watch.figureSeconds() - start < settleSeconds) {
+				const span = eyeSpan(await watch.featuresNow(canvas));
+				if (span !== undefined && previous !== undefined && Math.abs(span - previous) <= settledPixels) return span;
+				previous = span;
 			}
-			const span = eyeSpan(features);
-			if (previous !== undefined && Math.abs(span - previous) <= settledPixels) return span;
-			previous = span;
+			throw new Error(`the eye span did not settle within ${settleSeconds} figure seconds`);
+		} finally {
+			handle.dispose();
+			canvas.remove();
 		}
-		throw new Error(`the eye span did not settle within ${settleSeconds} figure seconds`);
+	}
+
+	/** The eye span of the next picture `canvas` shows that has eyes: a picture without both eyes has no span, so it is waited past. */
+	async function spanNow(canvas: HTMLCanvasElement): Promise<number> {
+		for (;;) {
+			const span = eyeSpan(await watch.featuresNow(canvas));
+			if (span !== undefined) return span;
+		}
+	}
+
+	/** The eye spans of the pictures the figure draws in steps of 60 Hz until one satisfies `arrived`; a picture without both eyes (a blink) is skipped, and a figure that does not arrive within `arrivalSteps` fails. */
+	async function spansUntil(canvas: HTMLCanvasElement, arrived: (span: number) => boolean): Promise<number[]> {
+		const spans: number[] = [];
+		for (let step = 0; step < arrivalSteps; step++) {
+			const features = await watch.featuresOfNextStep(canvas);
+			const span = eyeSpan(features);
+			if (span === undefined) continue;
+			spans.push(span);
+			if (arrived(spans.at(-1)!)) return spans;
+		}
+		throw new Error(`the eye span did not arrive within ${arrivalSteps} steps`);
 	}
 
 	/** Expects `span` to be that of the framing `framing`, as a figure mounted in it shows. */
@@ -58,9 +80,17 @@ describe('a figure seen from its face to its whole body', () => {
 		expect(Math.abs(span - (await spanMountedIn(framing)))).toBeLessThanOrEqual(sameFramingPixels);
 	}
 
-	/** Mounts a figure and waits for its loop to draw, so a call made next reaches a figure that is drawing. */
+	/** Mounts a figure and waits for its loop to draw, so a call made next reaches a figure that is drawing: the loop starts when the viewport observer reports the canvas in view, and an observer made after the figure's reports with it. */
 	async function mountDrawing(options?: MountOptions): Promise<WatchedFigure> {
 		const figure = await watch.mountFigure(undefined, options);
+		await new Promise<void>((resolve) => {
+			const observer = new IntersectionObserver((entries) => {
+				if (entries.at(-1)?.isIntersecting !== true) return;
+				observer.disconnect();
+				resolve();
+			});
+			observer.observe(figure.canvas);
+		});
 		await watch.featuresNow(figure.canvas);
 		return figure;
 	}
@@ -73,13 +103,10 @@ describe('a figure seen from its face to its whole body', () => {
 	});
 
 	it('draws the first frame in the framing the option names, with no ease', async () => {
-		const canvas = document.createElement('canvas');
-		canvas.style.width = '200px';
-		canvas.style.height = '250px';
-		document.body.append(canvas);
+		const canvas = appendWatchCanvas();
 		const handle = await mount(canvas, buildConformantVrm(), { framing: figureFraming.fullBody });
 		// The buffer still holds the first frame in the task that drew it.
-		const first = eyeSpan(spotsOf(readPixels(canvas), canvas.width, canvas.height));
+		const first = eyeSpan(spotsOf(readPixels(canvas), canvas.width, canvas.height))!;
 		handle.dispose();
 		canvas.remove();
 		await expectFramed(first, figureFraming.fullBody);
@@ -99,59 +126,40 @@ describe('a figure seen from its face to its whole body', () => {
 			}
 		};
 		const { canvas } = await watch.mountFigure(undefined, options);
-		await expectFramed(eyeSpan(await watch.featuresNow(canvas)), figureFraming.shoulders);
+		await expectFramed(await spanNow(canvas), figureFraming.shoulders);
 	});
 
 	it('eases to the framing a call names, through pictures between the two, and arrives', async () => {
 		const wide = await spanMountedIn(figureFraming.fullBody);
+		const near = await spanMountedIn(figureFraming.shoulders);
 		const { canvas, handle } = await mountDrawing();
-		const near = eyeSpan(await watch.featuresNow(canvas));
+		await watch.takeOverFrames();
 		handle.frame(figureFraming.fullBody);
-		const spans: number[] = [];
-		await vi.waitFor(
-			async () => {
-				spans.push(eyeSpan(await watch.featuresOfNextFrame(canvas)));
-				expect(spans.at(-1)).toBeLessThanOrEqual(wide + sameFramingPixels);
-			},
-			{ timeout: arrivalTimeoutMilliseconds, interval: 0 }
-		);
+		const spans = await spansUntil(canvas, (span) => span <= wide + sameFramingPixels);
 		expect(spans.some((span) => span < near - sameFramingPixels && span > wide + sameFramingPixels)).toBe(true);
-		expect(Math.max(...spans.slice(1))).toBeLessThanOrEqual(spans[0]! + sameFramingPixels);
+		expect(Math.max(...spans)).toBeLessThanOrEqual(near + sameFramingPixels);
 	});
 
 	it('turns back toward the framing of a call made during a change, from the picture it is in', async () => {
 		const wide = await spanMountedIn(figureFraming.fullBody);
+		const near = await spanMountedIn(figureFraming.shoulders);
+		const face = await spanMountedIn(figureFraming.face);
 		const { canvas, handle } = await mountDrawing();
-		const near = eyeSpan(await watch.featuresNow(canvas));
+		await watch.takeOverFrames();
 		const halfway = (near + wide) / 2;
 		handle.frame(figureFraming.fullBody);
-		// Frame by frame, so the picture it is in does not depend on how long the frames last.
-		let underway = near;
-		await vi.waitFor(
-			async () => {
-				underway = eyeSpan(await watch.featuresOfNextFrame(canvas));
-				expect(underway).toBeLessThan(halfway);
-			},
-			{ timeout: arrivalTimeoutMilliseconds, interval: 0 }
-		);
+		const underway = (await spansUntil(canvas, (span) => span < halfway)).at(-1)!;
 		handle.frame(figureFraming.face);
-		let turned = underway;
-		await vi.waitFor(
-			async () => {
-				turned = eyeSpan(await watch.featuresOfNextFrame(canvas));
-				expect(turned).toBeGreaterThan(underway + sameFramingPixels);
-			},
-			{ timeout: arrivalTimeoutMilliseconds, interval: 0 }
-		);
-		expect(turned).toBeLessThan(near);
-		await vi.waitFor(async () => expect(eyeSpan(await watch.featuresNow(canvas))).toBeGreaterThan(near + sameFramingPixels), { timeout: arrivalTimeoutMilliseconds });
+		const turned = (await spansUntil(canvas, (span) => span > underway + sameFramingPixels)).at(-1)!;
+		expect(turned).toBeLessThan((underway + face) / 2);
+		await spansUntil(canvas, (span) => span > near + sameFramingPixels);
 	});
 
 	it('cuts to the framing a call names under reduced motion', async () => {
 		await emulateReducedMotion();
 		const { canvas, handle } = await mountDrawing();
 		handle.frame(figureFraming.fullBody);
-		await expectFramed(eyeSpan(await watch.featuresNow(canvas)), figureFraming.fullBody);
+		await expectFramed(await spanNow(canvas), figureFraming.fullBody);
 	});
 
 	it.each([['a name that is no framing', 'closeUp'], ['an inherited name', 'constructor'], ['nothing', undefined]])(
@@ -159,7 +167,7 @@ describe('a figure seen from its face to its whole body', () => {
 		async (_, name) => {
 			const { canvas, handle } = await mountDrawing({ framing: figureFraming.upperBody });
 			expect(() => handle.frame(name as FigureFraming)).not.toThrow();
-			await expectFramed(eyeSpan(await watch.featuresNow(canvas)), figureFraming.upperBody);
+			await expectFramed(await spanNow(canvas), figureFraming.upperBody);
 		}
 	);
 
@@ -168,6 +176,6 @@ describe('a figure seen from its face to its whole body', () => {
 		setPageVisibility('hidden');
 		handle.frame(figureFraming.fullBody);
 		setPageVisibility('visible');
-		await expectFramed(eyeSpan(await watch.featuresNow(canvas)), figureFraming.fullBody);
+		await expectFramed(await spanNow(canvas), figureFraming.fullBody);
 	});
 });
