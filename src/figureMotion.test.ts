@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { figureMood, mouthShape, type FigureMood, type MouthShape } from './expressions.js';
 import { eyeJumpReach } from './idleMotion.js';
-import { createFigureMotion, easing, headShare, listeningLean, lookGain, lookReachDegrees, spreadPosture, type FigureFacts, type FigurePose } from './figureMotion.js';
+import { createFigureMotion, easing, headShare, listeningLean, lookGain, lookReachDegrees, spreadPosture, voiceNod, type FigureFacts, type FigurePose } from './figureMotion.js';
 import { atSecond, frameSeconds, idle, ownClip, seededRandom, seed, speaking, speakerLeft, thinking, thinkingAndSpeaking, thinkingHead, thinkingLook, lookAtTurn, speakerLeftLookYaw, watch } from '../tests/figureMotionWatch.js';
 import type { MouthGoal } from './soundMouth.js';
 import type { VowelWeights } from './vowelWeights.js';
@@ -372,7 +372,7 @@ describe('the figure motion while the agent speaks', () => {
 	const only = (shape: MouthShape): VowelWeights => ({ ...stillMouth, [shape]: 1 });
 	const aa = only(mouthShape.aa);
 	/** The head's forward pitch the voice adds: the pose of the mouth followed minus that of the same facts with a still mouth. */
-	const voiceNod = (followed: FigurePose[], still: FigurePose[]) => followed.map((pose, frame) => pose.head.pitch - still[frame]!.head.pitch);
+	const nodOf = (followed: FigurePose[], still: FigurePose[]) => followed.map((pose, frame) => pose.head.pitch - still[frame]!.head.pitch);
 
 	it('shows the idle glance and no thinking look, lean or nod while it speaks, though it thinks and someone speaks to it', () => {
 		const idling = watch(3000, () => idle);
@@ -520,31 +520,31 @@ describe('the figure motion while the agent speaks', () => {
 		expect(silentWeights).toEqual(still);
 	});
 
-	it('nods the head with the voice by the level times 0.045 rad times sin(5.1 t) on its pitch, the level being the weights\' sum up to 1', () => {
+	it('nods the head with the voice by the level times the peak of the nod times the sine of its rate on its pitch, the level being the weights\' sum up to 1', () => {
 		const still = watch(500, () => speaking);
 		const followed = watch(500, () => speaking, false, () => null, () => aa);
-		const nod = voiceNod(followed, still);
+		const nod = nodOf(followed, still);
 
 		nod.slice(atSecond(2)).forEach((pitch, index) => {
 			const second = (atSecond(2) + index + 1) * frameSeconds;
-			expect(pitch).toBeCloseTo(0.045 * Math.sin(5.1 * second), 6);
+			expect(pitch).toBeCloseTo(voiceNod.peakRadians * Math.sin(voiceNod.radiansPerSecond * second), 6);
 		});
 	});
 
 	it('scales the nod by the sum of the weights, and caps the level at 1', () => {
 		const still = watch(500, () => speaking);
-		const half = voiceNod(watch(500, () => speaking, false, () => null, () => ({ ...stillMouth, aa: 0.3, ih: 0.2 })), still);
-		const beyond = voiceNod(watch(500, () => speaking, false, () => null, () => ({ ...stillMouth, aa: 1, ih: 1, oh: 1 })), still);
+		const half = nodOf(watch(500, () => speaking, false, () => null, () => ({ ...stillMouth, aa: 0.3, ih: 0.2 })), still);
+		const beyond = nodOf(watch(500, () => speaking, false, () => null, () => ({ ...stillMouth, aa: 1, ih: 1, oh: 1 })), still);
 
-		expect(Math.max(...half.slice(atSecond(2)))).toBeCloseTo(0.5 * 0.045, 3);
-		expect(Math.max(...beyond.slice(atSecond(2)))).toBeCloseTo(0.045, 3);
+		expect(Math.max(...half.slice(atSecond(2)))).toBeCloseTo(0.5 * voiceNod.peakRadians, 3);
+		expect(Math.max(...beyond.slice(atSecond(2)))).toBeCloseTo(voiceNod.peakRadians, 3);
 	});
 
 	it('eases the level at the voice level rate toward the sum of the eased weights', () => {
 		const still = watch(30, () => speaking);
 		const followed = watch(30, () => speaking, false, () => null, () => aa);
 		const second = 0.1;
-		const level = voiceNod(followed, still)[atSecond(second)]! / (0.045 * Math.sin(5.1 * second));
+		const level = nodOf(followed, still)[atSecond(second)]! / (voiceNod.peakRadians * Math.sin(voiceNod.radiansPerSecond * second));
 		const expected = 1 - (easing.mouthRise * Math.exp(-easing.voiceLevel * second) - easing.voiceLevel * Math.exp(-easing.mouthRise * second)) / (easing.mouthRise - easing.voiceLevel);
 
 		expect(level).toBeCloseTo(expected, 1);
@@ -552,9 +552,9 @@ describe('the figure motion while the agent speaks', () => {
 
 	it('lets the nod die away once the voice falls silent', () => {
 		const still = watch(600, () => speaking);
-		const nod = voiceNod(watch(600, () => speaking, false, () => null, (frame) => (frame < 300 ? aa : null)), still);
+		const nod = nodOf(watch(600, () => speaking, false, () => null, (frame) => (frame < 300 ? aa : null)), still);
 
-		expect(Math.max(...nod.slice(250, 300).map(Math.abs))).toBeGreaterThan(0.04);
+		expect(Math.max(...nod.slice(250, 300).map(Math.abs))).toBeGreaterThan(0.5 * voiceNod.peakRadians);
 		expect(Math.max(...nod.slice(500).map(Math.abs))).toBeLessThan(1e-6);
 	});
 
