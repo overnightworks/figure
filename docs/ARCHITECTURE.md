@@ -145,7 +145,7 @@ sequenceDiagram
 
 The loader's texture loader reads each image through an `<img>`, because three's default fetches a `blob:` URL and the script policy refuses that. Its file loader always fails, so a buffer outside the GLB gives `refused` and no request, whatever the check said.
 
-The check's rules run in the fixed order of `src/check.ts`: the container (length, GLB header and chunks, extensions, URIs), then the VRM rules, the budgets and the texture budgets from headers only, never by `mimeType`. A refusal that leaves the later rules unjudgeable ends the check; the others all report. A room and a clip run the container against their own profile, then their own rules (`roomRules.ts`, `clipRules.ts`) and budgets. A clip's channels on other nodes pass and are never played.
+The check's rules run in the fixed order of `src/check.ts`: the container, then the VRM rules, the budgets and the texture budgets from headers only, never by `mimeType`; sizes are compared with the budgets, never used to allocate or read. A refusal that leaves the later rules unjudgeable ends the check; the others all report. A room and a clip run the container against their own profile, then their own rules (`roomRules.ts`, `clipRules.ts`) and budgets. A clip's channels on other nodes pass and are never played.
 
 ## 4. Deployment View
 

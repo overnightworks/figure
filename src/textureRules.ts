@@ -11,7 +11,7 @@ export interface TextureBudgets {
 
 /**
  * Judges the texture budgets from each embedded image's header alone (glTF 2.0, sections 3.8 and 3.6.1.2): the images
- * sit in the binary chunk, and a PNG, JPEG or WebP header can be sized. The stated size is compared with the budgets and never used to allocate or read. An image with a `uri` is left to `uri_not_allowed`.
+ * sit in the binary chunk, and a PNG, JPEG or WebP header can be sized. An image with a `uri` is left to `uri_not_allowed`.
  */
 export function textureRefusals(json: JsonObject, binaryChunk: Uint8Array | undefined, budgets: TextureBudgets): Refusal[] {
 	const tooLarge: Refusal[] = [];
