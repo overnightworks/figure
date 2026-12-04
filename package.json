@@ -48,8 +48,8 @@
     }
   },
   "dependencies": {
-    "@pixiv/three-vrm": "~3.5.5",
-    "@pixiv/three-vrm-animation": "~3.5.5",
+    "@pixiv/three-vrm": "~3.6.0",
+    "@pixiv/three-vrm-animation": "~3.6.0",
     "three": "~0.187.0"
   },
   "devDependencies": {
