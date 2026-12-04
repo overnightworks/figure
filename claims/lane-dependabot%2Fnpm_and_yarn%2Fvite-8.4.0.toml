@@ -1,7 +1,0 @@
-claim_id = "43753a013ac846ae84f479e74ce0fd03"
-agent = "Claude 22b60458-0579-4783-a112-0988f0b7c4fd"
-role = "builder"
-base = "54549a713cbc26425eb05c3e5b9316a240dea9cb"
-branch = "dependabot/npm_and_yarn/vite-8.4.0"
-scope = ["package.json", "pnpm-lock.yaml"]
-opened_commit = "c3ac753067ab4e21510b7989f68fe4f7fe2137a5"
