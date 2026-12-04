@@ -1,4 +1,5 @@
 // What the browser tests share to read a drawn canvas: its pixels, the face's features in them, the mouth's opening, and the page's reduced-motion setting and visibility.
+import { afterEach, beforeEach } from 'vitest';
 import { cdp } from 'vitest/browser';
 
 /** The canvas's drawing buffer as RGBA bytes; read in the task that drew it, a buffer holds nothing afterwards. */
@@ -187,6 +188,16 @@ export function fakeFrameClock(startMilliseconds = 0): FrameClock {
 			window.cancelAnimationFrame = realCancelFrame;
 		}
 	};
+}
+
+/** Installs a fake frame clock before each test and restores the real functions after it, and hands each test's clock to `receive`. */
+export function useFakeFrameClock(receive: (clock: FrameClock) => void): void {
+	let clock: FrameClock | undefined;
+	beforeEach(() => {
+		clock = fakeFrameClock();
+		receive(clock);
+	});
+	afterEach(() => clock?.restore());
 }
 
 /** The milliseconds one step of a stepped clock lasts: a frame at 60 Hz. */

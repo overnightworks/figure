@@ -1,6 +1,6 @@
 // The conformant synthetic room: a textured floor and a back wall, unlit, the wall drawn by two nodes. The bytes are written here and the check never runs.
 // Node reads this file with its types stripped (scripts/write_conformant_figure.mjs, scripts/measure_budget_figure.mjs), so it imports with the `.ts` extension.
-import { BUFFER_TARGET, BinaryPacker, COMPONENT_TYPE } from './figureModel.ts';
+import { BUFFER_TARGET, BinaryPacker, componentType } from './figureModel.ts';
 import { buildCompressedImagePng, buildFigureTexturePng, buildGlb, figureTexture, imageSizesFilling, type GlbOptions } from './glbBuilder.ts';
 
 /** What gives the room its colour: a texture, vertex colours, or the floor textured and the wall painted in vertex colours. */
@@ -76,7 +76,7 @@ function strip(triangles: number, material: number): RoomMesh {
 }
 
 function attributesAndIndices(packer: BinaryPacker, mesh: RoomMesh) {
-	const float = COMPONENT_TYPE.float;
+	const float = componentType.float;
 	const attributes: Record<string, number> = {
 		POSITION: packer.addAccessor({ values: mesh.positions, componentType: float, type: 'VEC3', target: BUFFER_TARGET.vertexAttributes, bounded: true })
 	};
@@ -86,7 +86,7 @@ function attributesAndIndices(packer: BinaryPacker, mesh: RoomMesh) {
 	if (mesh.colours !== undefined) {
 		attributes['COLOR_0'] = packer.addAccessor({ values: mesh.colours, componentType: float, type: 'VEC4', target: BUFFER_TARGET.vertexAttributes });
 	}
-	const indices = packer.addAccessor({ values: mesh.indices, componentType: COMPONENT_TYPE.unsignedShort, type: 'SCALAR', target: BUFFER_TARGET.indices });
+	const indices = packer.addAccessor({ values: mesh.indices, componentType: componentType.unsignedShort, type: 'SCALAR', target: BUFFER_TARGET.indices });
 	return { attributes, indices };
 }
 

@@ -3,7 +3,7 @@ import { cdp } from 'vitest/browser';
 import { buildConformantVrm, buildVrmGlbWithImages } from '../tests/figureFixtures.js';
 import { buildFigureTexturePng, buildPng } from '../tests/glbBuilder.js';
 import { buildRoomGlb } from '../tests/roomBuilder.js';
-import { centreOf, coversSomething, emulateReducedMotion, readPixels, restorePageVisibility, setPageVisibility, spotsOf, nextFrame, requestFrameOwn, fakeFrameClock, type FrameClock } from '../tests/browserCanvas.js';
+import { centreOf, coversSomething, emulateReducedMotion, readPixels, restorePageVisibility, setPageVisibility, spotsOf, nextFrame, requestFrameOwn, useFakeFrameClock, type FrameClock } from '../tests/browserCanvas.js';
 import * as draw from './draw.js';
 import { mount, type FigureHandle } from './draw.js';
 import { figureSignal, type FigureSignal } from './signals.js';
@@ -558,11 +558,7 @@ describe('mount in a browser', () => {
 		describe('a drawn figure that cannot keep its frame time', () => {
 			let clock: FrameClock;
 
-			beforeEach(() => {
-				clock = fakeFrameClock();
-			});
-
-			afterEach(() => clock.restore());
+			useFakeFrameClock((made) => (clock = made));
 
 			it('gives slow once through onSignal, reads slow, and requests no frame after it', async () => {
 				const { handle, signals } = await mountOn(attachedCanvas(), buildConformantVrm());
@@ -662,11 +658,7 @@ describe('mount in a browser', () => {
 	describe('a figure that ended', () => {
 		let clock: FrameClock;
 
-		beforeEach(() => {
-			clock = fakeFrameClock();
-		});
-
-		afterEach(() => clock.restore());
+		useFakeFrameClock((made) => (clock = made));
 
 		/** Mounts bytes on a canvas in the document and returns the handle and the signals its `onSignal` got. */
 		async function mountAttached(bytes: Uint8Array) {

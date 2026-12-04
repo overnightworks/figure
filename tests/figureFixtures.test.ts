@@ -1,4 +1,6 @@
 import { describe, expect, it } from 'vitest';
+import { componentType } from '../src/accessorRules.js';
+import { componentType as builderComponentType } from './figureModel.js';
 import { checkFigure } from '../src/check.js';
 import { figureProfile } from '../src/profile.js';
 import { buildVrmGlb, readGlb } from './figureFixtures.js';
@@ -6,11 +8,17 @@ import { buildBudgetVrm } from './glbBuilder.js';
 
 type Json = Record<string, any>;
 
+describe('the builders component types', () => {
+	it('are the production ids the check reads', () => {
+		for (const [name, id] of Object.entries(builderComponentType)) expect(componentType[name as keyof typeof componentType]).toBe(id);
+	});
+});
+
 const { json, binary } = readGlb(buildVrmGlb());
 const vrm = json.extensions.VRMC_vrm;
 const nodes: Json[] = json.nodes;
 
-const componentBytes: Record<number, number> = { 5121: 1, 5123: 2, 5126: 4 };
+const componentBytes: Record<number, number> = { [componentType.unsignedByte]: 1, [componentType.unsignedShort]: 2, [componentType.float]: 4 };
 const componentCounts: Record<string, number> = { SCALAR: 1, VEC2: 2, VEC3: 3, VEC4: 4, MAT4: 16 };
 
 /** The numbers an accessor points at, read by the rules of glTF 2.0 section 3.6 from the binary chunk. */
@@ -19,9 +27,9 @@ function valuesOf(accessorIndex: number): number[] {
 	const view = json.bufferViews[accessor.bufferView];
 	const data = new DataView(binary.buffer, binary.byteOffset + view.byteOffset, view.byteLength);
 	const reads: Record<number, (offset: number) => number> = {
-		5121: (offset) => data.getUint8(offset),
-		5123: (offset) => data.getUint16(offset, true),
-		5126: (offset) => data.getFloat32(offset, true)
+		[componentType.unsignedByte]: (offset) => data.getUint8(offset),
+		[componentType.unsignedShort]: (offset) => data.getUint16(offset, true),
+		[componentType.float]: (offset) => data.getFloat32(offset, true)
 	};
 	const count = accessor.count * componentCounts[accessor.type]!;
 	return Array.from({ length: count }, (_, index) => reads[accessor.componentType]!(index * componentBytes[accessor.componentType]!));
