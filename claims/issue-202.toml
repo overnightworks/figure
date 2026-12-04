@@ -1,0 +1,7 @@
+claim_id = "b5c3c358c7c748e5969c1b4610d9c2cb"
+agent = "Claude 22b60458-0579-4783-a112-0988f0b7c4fd"
+role = "builder"
+base = "31688c872f9092321ee2717fd97e5a673c42c790"
+branch = "claude/issue-202-move-the-quality-pins-to-v0-33-0"
+scope = [".github/workflows/ci.yml", ".github/workflows/code-scanning.yml", ".github/workflows/release.yml"]
+opened_commit = "6b938dfe50b88f371030a57533abf0124512930e"
