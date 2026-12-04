@@ -1,13 +1,13 @@
 import { describe, expect, it } from 'vitest';
-import { lookGain, easing, type FigurePose, type SpeakerOffset } from './figureMotion.js';
+import { headShare, listeningLean, lookGain, easing, type FigurePose, type SpeakerOffset } from './figureMotion.js';
 import { eyeJumpReach } from './idleMotion.js';
 import { atSecond, blinkStartsOf, frameSeconds, idle, idleLife, speaking, speakerLeft, thinking, thinkingHead, thinkingLook, watch } from '../tests/figureMotionWatch.js';
 
 describe('the figure motion\'s eyes', () => {
 	describe('leading the head', () => {
 		it.each([
-			['yaw toward a speaker on the left', 'yaw', speakerLeft, -48, (-20 * Math.PI * 0.75) / 180, 0],
-			['pitch toward a speaker above', 'pitch', { across: 0, down: -0.5 }, 21.6, (-9 * Math.PI * 0.55) / 180, 0.04]
+			['yaw toward a speaker on the left', 'yaw', speakerLeft, -48, (-20 * Math.PI * headShare.listeningYaw) / 180, 0],
+			['pitch toward a speaker above', 'pitch', { across: 0, down: -0.5 }, 21.6, (-9 * Math.PI * headShare.pitch) / 180, listeningLean.head]
 		] as const)('has the look-at at 90 percent of its settled angle in %s while the head\'s turn is below half of its own', (_name, axis, speaker, settledLook, settledHead, leanPitch) => {
 			const eyes = idleLife(100);
 			const poses = watch(100, () => idle, false, () => speaker);
