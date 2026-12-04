@@ -1,7 +1,7 @@
+import { componentType } from '../src/accessorRules.js';
 import type { GestureClip } from '../src/gestureClips.js';
 import type { Turn } from '../src/figureMotion.js';
 
-const FLOAT = 5126;
 const BYTES_PER_FLOAT = 4;
 
 export type Quaternion = readonly [x: number, y: number, z: number, w: number];
@@ -66,7 +66,7 @@ export function clipParts(
 	function addData(data: readonly number[], count: number, type: string): number {
 		const bytes = floatBytes(data);
 		bufferViews.push({ buffer: 0, byteOffset: binaryLength, byteLength: bytes.length });
-		accessors.push({ bufferView: bufferViews.length - 1, componentType: FLOAT, count, type });
+		accessors.push({ bufferView: bufferViews.length - 1, componentType: componentType.float, count, type });
 		chunks.push(bytes);
 		binaryLength += bytes.length;
 		return accessors.length - 1;

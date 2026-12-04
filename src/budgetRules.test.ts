@@ -1,4 +1,5 @@
 import { describe, expect, it } from 'vitest';
+import { componentType } from './accessorRules.js';
 import { checkFigure, checkRoom } from './check.js';
 import { figureProfile, roomProfile } from './profile.js';
 import { buildVrmGlb, vrmJson } from '../tests/figureFixtures.js';
@@ -14,7 +15,7 @@ function codesOf(change: (json: Json) => void): string[] {
 function withPrimitives(primitives: Json[], counts: number[]) {
 	return (json: Json) => {
 		json.meshes = [{ primitives }];
-		json.accessors = counts.map((count) => ({ componentType: 5123, count, type: 'SCALAR' }));
+		json.accessors = counts.map((count) => ({ componentType: componentType.unsignedShort, count, type: 'SCALAR' }));
 	};
 }
 
@@ -61,7 +62,7 @@ describe('the triangle budget', () => {
 				{ primitives: [{ attributes: { POSITION: 0 } }, { attributes: { POSITION: 0 } }] },
 				{ primitives: [{ attributes: { POSITION: 1 } }] }
 			];
-			json.accessors = [{ componentType: 5123, count: half }, { componentType: 5123, count: 3 }];
+			json.accessors = [{ componentType: componentType.unsignedShort, count: half }, { componentType: componentType.unsignedShort, count: 3 }];
 		};
 		expect(codesOf(change)).toEqual(['too_many_triangles']);
 	});
@@ -137,8 +138,8 @@ describe('gltf_invalid', () => {
 	it.each([
 		['accessors that are not a list', (json: Json) => (json.accessors = {})],
 		['an accessor that is not an object', (json: Json) => (json.accessors = [7])],
-		['an accessor without a count', (json: Json) => (json.accessors = [{ componentType: 5123 }])],
-		['a count that is a string', (json: Json) => (json.accessors = [{ componentType: 5123, count: '3' }])]
+		['an accessor without a count', (json: Json) => (json.accessors = [{ componentType: componentType.unsignedShort }])],
+		['a count that is a string', (json: Json) => (json.accessors = [{ componentType: componentType.unsignedShort, count: '3' }])]
 	])('refuses %s as gltf_invalid once for each primitive of the figure', (_name, change) => {
 		const primitives = vrmJson().meshes.flatMap((mesh: Json) => mesh.primitives);
 		expect(codesOf(change)).toEqual(primitives.map(() => 'gltf_invalid'));

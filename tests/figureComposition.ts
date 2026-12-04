@@ -3,7 +3,6 @@
 import {
 	BUFFER_TARGET,
 	BinaryPacker,
-	COMPONENT_TYPE,
 	FIGURE_MATERIALS,
 	HEAD_CENTRE,
 	HEAD_HALF_SIZE,
@@ -19,6 +18,7 @@ import {
 	type SkinnedPrimitive,
 	type Vector3
 } from './figureModel.ts';
+import { componentType } from '../src/accessorRules.ts';
 import { SLEEVE_BONES, SLEEVE_SPRING_JOINT, SLEEVE_TIP_BONES, armMeshes, sleeveMeshes } from './figureArms.ts';
 import { faceLookAt, faceMeshes, FACE_MORPH_TARGETS, untexturedColours } from './figureFace.ts';
 
@@ -122,7 +122,7 @@ function skinnedMeshes(chestHeight: number, heavy?: HeavyFigure): SkinnedMesh[] 
 }
 
 function addPrimitive(packer: BinaryPacker, { data, material, morphs }: SkinnedPrimitive): Record<string, unknown> {
-	const { float, unsignedByte, unsignedShort } = COMPONENT_TYPE;
+	const { float, unsignedByte, unsignedShort } = componentType;
 	const attributes: Record<string, AccessorSpec> = {
 		POSITION: { values: data.positions, componentType: float, type: 'VEC3', bounded: true },
 		NORMAL: { values: data.normals, componentType: float, type: 'VEC3' },
@@ -207,7 +207,7 @@ export function buildConformantVrmParts(
 	const jointNodes = SKIN_JOINT_NAMES.map(boneIndex);
 	const inverseBindMatrices = packer.addAccessor({
 		values: jointNodes.flatMap((node) => inverseBindMatrix(positions[node]!)),
-		componentType: COMPONENT_TYPE.float,
+		componentType: componentType.float,
 		type: 'MAT4'
 	});
 	const meshNodes = meshes.map((mesh, meshIndex) => ({ name: `${mesh.name}Mesh`, mesh: meshIndex, skin: 0 }));

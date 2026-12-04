@@ -2,7 +2,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { cdp } from 'vitest/browser';
 import { buildConformantVrm, buildVrmGlbWithImages } from '../tests/figureFixtures.js';
 import { buildFigureTexturePng } from '../tests/glbBuilder.js';
-import { centreOf, coversSomething, emulateReducedMotion, mouthDepthBelowNose, readPixels, spotsOf, type FaceFeature, type Spot, nextFrame, requestFrameOwn, featuresOfStep, fakeFrameClock, steppedFrameMilliseconds, type FrameClock } from '../tests/browserCanvas.js';
+import { centreOf, coversSomething, emulateReducedMotion, mouthDepthBelowNose, readPixels, spotsOf, type FaceFeature, type Spot, nextFrame, requestFrameOwn, featuresOfStep, useFakeFrameClock, steppedFrameMilliseconds, type FrameClock } from '../tests/browserCanvas.js';
 import { appendWatchCanvas, handedFrameTimes, type Picture } from '../tests/figureWatch.js';
 import { seededRandom } from '../tests/figureMotionWatch.js';
 import { mount, type FigureHandle } from './draw.js';
@@ -66,13 +66,13 @@ describe('a figure driven by the host', () => {
 				frames++;
 				canvases.forEach(readIfDrawn);
 			});
-		clock = fakeFrameClock();
 	});
+
+	useFakeFrameClock((made) => (clock = made));
 
 	afterEach(async () => {
 		vi.restoreAllMocks();
 		handles.splice(0).forEach((handle) => handle.dispose());
-		clock?.restore();
 		window.requestAnimationFrame = requestFrameOwn;
 		canvases.splice(0).forEach((canvas) => canvas.remove());
 		speakers.splice(0).forEach((speaker) => speaker.remove());
