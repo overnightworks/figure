@@ -94,6 +94,9 @@ export function startFigureWatch(slowFrames = false): FigureWatch {
 	let frames = 0, steppedClock: FrameClock | undefined;
 	const frameClock = countedFrameTimes(slowFrames);
 	vi.spyOn(Math, 'random').mockImplementation(seededRandom(7));
+	// A figure that resumes counts its next frame from `performance.now`; the frames it is handed lag the page's, so the page's clock would make that frame last a negative time and fling the camera.
+	const pageNow = performance.now.bind(performance);
+	vi.spyOn(performance, 'now').mockImplementation(() => (frames > 0 ? frameClock.milliseconds() : pageNow()));
 	window.requestAnimationFrame = (callback) =>
 		requestFrameOwn.call(window, (time) => {
 			callback(frameClock.hand(time));
