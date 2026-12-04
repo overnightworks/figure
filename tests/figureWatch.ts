@@ -86,6 +86,19 @@ export function appendWatchCanvas(): HTMLCanvasElement {
 	return canvas;
 }
 
+/** Keeps the canvas's picture in `shown` if a frame drew it just now; a canvas whose figure has not drawn this frame holds nothing. */
+function keepIfDrawn(shown: Map<HTMLCanvasElement, Picture>, canvas: HTMLCanvasElement): void {
+	const pixels = readPixels(canvas);
+	if (coversSomething(pixels)) shown.set(canvas, { width: canvas.width, height: canvas.height, pixels });
+}
+
+/** Mounts the figure of `bytes` on `canvas`; with `load` or `loadRoomBytes` the parses are those, otherwise figure's own. */
+function mountFigureOn(canvas: HTMLCanvasElement, bytes: Uint8Array, options?: MountOptions, load?: ClipLoad, loadRoomBytes?: RoomLoad): Promise<FigureHandle> {
+	return load === undefined && loadRoomBytes === undefined
+		? mount(canvas, bytes, options)
+		: mountWithLoads({ clip: load ?? loadClip, room: loadRoomBytes ?? loadRoom }, canvas, bytes, options);
+}
+
 /** Starts a watch; `slowFrames` hands the figures frame times that make them too slow to keep, otherwise the frame times follow the page's but for any frame longer than `longestKeptFrameMilliseconds`. */
 export function startFigureWatch(slowFrames = false): FigureWatch {
 	const canvases: HTMLCanvasElement[] = [];
@@ -104,11 +117,7 @@ export function startFigureWatch(slowFrames = false): FigureWatch {
 			canvases.forEach(readIfDrawn);
 		});
 
-	/** Keeps the canvas's picture if a frame drew it just now; a canvas whose figure has not drawn this frame holds nothing. */
-	function readIfDrawn(canvas: HTMLCanvasElement): void {
-		const pixels = readPixels(canvas);
-		if (coversSomething(pixels)) shown.set(canvas, { width: canvas.width, height: canvas.height, pixels });
-	}
+	const readIfDrawn = (canvas: HTMLCanvasElement) => keepIfDrawn(shown, canvas);
 
 	const steppedFrames = async () => (steppedClock ??= await takeOverFrames(frameClock.milliseconds));
 
@@ -116,9 +125,7 @@ export function startFigureWatch(slowFrames = false): FigureWatch {
 		async mountFigure(bytes = buildConformantVrm(), options, load, loadRoomBytes) {
 			const canvas = appendWatchCanvas();
 			canvases.push(canvas);
-			const handle = await (load === undefined && loadRoomBytes === undefined
-				? mount(canvas, bytes, options)
-				: mountWithLoads({ clip: load ?? loadClip, room: loadRoomBytes ?? loadRoom }, canvas, bytes, options));
+			const handle = await mountFigureOn(canvas, bytes, options, load, loadRoomBytes);
 			// The figure draws once before `mount` returns; the buffer still holds that first frame in the task that drew it.
 			readIfDrawn(canvas);
 			handles.push(handle);
