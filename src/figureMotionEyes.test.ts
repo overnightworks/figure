@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import type { FigurePose, SpeakerOffset } from './figureMotion.js';
+import { lookGain, easing, type FigurePose, type SpeakerOffset } from './figureMotion.js';
 import { eyeJumpReach } from './idleMotion.js';
 import { atSecond, blinkStartsOf, frameSeconds, idle, idleLife, speaking, speakerLeft, thinking, thinkingHead, thinkingLook, watch } from '../tests/figureMotionWatch.js';
 
@@ -13,7 +13,7 @@ describe('the figure motion\'s eyes', () => {
 			const poses = watch(100, () => idle, false, () => speaker);
 			const resting = watch(100, () => idle);
 			const arrived = poses.findIndex((pose, frame) => (pose.look[axis] - eyes[frame]!.eyes[axis]) / settledLook >= 0.9);
-			const lean = leanPitch * (1 - Math.exp(-3 * (arrived + 1) * frameSeconds));
+			const lean = leanPitch * (1 - Math.exp(-easing.lean * (arrived + 1) * frameSeconds));
 			const turned = poses[arrived]!.head[axis] - resting[arrived]!.head[axis] - (axis === 'pitch' ? lean : 0);
 
 			expect(arrived).toBeGreaterThanOrEqual(0);
@@ -101,7 +101,7 @@ describe('the figure motion\'s eyes', () => {
 	it('jumps the eyes less while the agent speaks than at rest, and still a little', () => {
 		const glances = idleLife(6000).map((pose) => pose.glance);
 		const steady = (frame: number) => glances.slice(frame - 60, frame + 1).every((glance) => glance.yaw === glances[frame]!.yaw && glance.pitch === glances[frame]!.pitch);
-		const deviation = (pose: FigurePose, frame: number) => Math.abs(pose.look.yaw - glances[frame]!.yaw * 2.4);
+		const deviation = (pose: FigurePose, frame: number) => Math.abs(pose.look.yaw - glances[frame]!.yaw * lookGain);
 		const idling = watch(6000, () => idle);
 		const speakingNow = watch(6000, () => speaking);
 		const frames = idling.flatMap((pose, frame) => (frame >= 60 && steady(frame) && deviation(pose, frame) > 0.5 ? [frame] : []));

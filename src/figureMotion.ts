@@ -122,7 +122,7 @@ const speakerGazeReach: Gaze = { yaw: 40, pitch: 18 };
 /** The head's extra turn at the full thinking look, in radians, and the blink's weight then, as a share of its idle weight. */
 const thinkingLook = { posture: { yaw: -0.2, pitch: -0.1, roll: 0.16 }, blinkWeight: 0.8 };
 /** The lean at its full weight, in radians: the head's pitch, and the spine's and the chest's each. */
-const listeningLean = { head: 0.04, trunk: 0.02 };
+export const listeningLean = { head: 0.04, trunk: 0.02 };
 /** The look-at's ease, per second: it covers nine tenths of a new goal in about 60 ms, while the head's slowest ease covers a third. */
 const eyeEaseRate = 40;
 /** A shift of the gaze's goal beyond this many degrees, in yaw and pitch together, brings the next blink forward; the idle glance's widest shift is below it. */
@@ -130,7 +130,7 @@ const largeGazeShiftDegrees = 18;
 /** The eyes' small jumps while the agent speaks, as a share of their size at rest. */
 const speakingJumpShare = 0.4;
 /** The easing rates per second: the head's gaze yaw and pitch, the thinking look's weight and the lean's, the yaw while listening, the mouth's weights up and down, the mouth's weights when the lips close (at least this fast; a sound that ends before they are closed has them closed by the frame whose step covers what is left of it, or by the next frame where one skips its end) and the voice's level. */
-const easing = { yaw: 7, listeningYaw: 5, pitch: 6, thinking: 4, lean: 3, mouthRise: 38, mouthFall: 22, lipsClose: 80, voiceLevel: 12, moodRise: 9, moodFall: 4 };
+export const easing = { yaw: 7, listeningYaw: 5, pitch: 6, thinking: 4, lean: 3, mouthRise: 38, mouthFall: 22, lipsClose: 80, voiceLevel: 12, moodRise: 9, moodFall: 4 };
 /** The head's nod with the voice: its forward pitch at a full level in radians, and its angular frequency in radians a second. */
 const voiceNod = { peakRadians: 0.045, radiansPerSecond: 5.1 };
 const mouthShapes = Object.values(mouthShape);
@@ -150,9 +150,9 @@ const trunkShare = { spine: 0.4, chest: 0.6 };
 const shoulderShare = 0.5;
 const noMood: MoodWeights = { happy: 0, angry: 0, sad: 0, relaxed: 0, surprised: 0 };
 /** The head turns half the gaze's yaw, three quarters of it while listening, and tilts 0.55 of its pitch; the look-at turns 2.4 times the gaze. */
-const headShare = { yaw: 0.5, listeningYaw: 0.75, pitch: 0.55 };
+export const headShare = { yaw: 0.5, listeningYaw: 0.75, pitch: 0.55 };
 /** The look-at turns 2.4 times the gaze plus the eyes' jump, and no further than 90 degrees either way, so a turn never looks over the shoulder. */
-const lookGain = 2.4;
+export const lookGain = 2.4;
 const lookReachDegrees = 90;
 /** The listening nod: a half sine of `durationSeconds` to a forward pitch of `peakRadians`, and the seconds from one nod's start to the next's, drawn from `gapSeconds`. */
 const nod = { durationSeconds: 0.9, peakRadians: 0.09, gapSeconds: [2.5, 5] as const };
