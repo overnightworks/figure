@@ -8,7 +8,7 @@ import { createFigureMotion, type FigureFacts, type FigureMotion, type SpeakerOf
 import { isSlow, recordFrameInterval } from './frameTimeGuard.js';
 import type { LoadedClip } from './gestureLayer.js';
 import { defaultFraming, isFigureFraming, type FigureFraming } from './framings.js';
-import { isFigureGesture, type FigureGesture } from './gestures.js';
+import { figureGesture, isFigureGesture, type FigureGesture } from './gestures.js';
 import type { FigureHandle, MountOptions, SpokenSounds } from './mountOptions.js';
 import { figureSignal, type FigureSignal } from './signals.js';
 import { createSoundMouth, type SoundMouth } from './soundMouth.js';
@@ -47,7 +47,7 @@ interface Outcome {
 	readonly speak: (sentence: Sentence) => void;
 	readonly gesture: (name: unknown) => void;
 	readonly frame: (name: unknown) => void;
-	readonly replaceClip: (name: FigureGesture, clip: LoadedClip) => void;
+	readonly replaceClip: (name: FigureGesture, clip: LoadedClip | null) => void;
 	readonly showRoom: (room: Object3D | null) => void;
 }
 
@@ -252,7 +252,10 @@ async function start(canvas: HTMLCanvasElement, bytes: Uint8Array, framing: Figu
 	let vrm: VRM | undefined;
 	let loop: Loop | undefined;
 	let stage: FigureStage | undefined;
+	let released = false;
 	const release = () => {
+		if (released) return;
+		released = true;
 		loop?.stop();
 		stage?.showRoom(null);
 		if (vrm !== undefined) VRMUtils.deepDispose(vrm.scene);
@@ -263,10 +266,16 @@ async function start(canvas: HTMLCanvasElement, bytes: Uint8Array, framing: Figu
 		vrm = await loadFigure(bytes);
 		const figure = vrm;
 		// A loss during the load fired its event before the loop listens for it, so the state is read here.
-		if (renderer.getContext().isContextLost()) return { signal: figureSignal.lost, release, ...endedFacts };
+		if (renderer.getContext().isContextLost()) {
+			release();
+			return ended(figureSignal.lost);
+		}
 		const drawn = createFigureStage(renderer, canvas, figure, framing);
 		stage = drawn;
-		loop = runLoop(drawn, canvas, give);
+		loop = runLoop(drawn, canvas, (ending) => {
+			release();
+			give(ending);
+		});
 		return {
 			signal: figureSignal.drawn,
 			release,
@@ -284,32 +293,77 @@ async function start(canvas: HTMLCanvasElement, bytes: Uint8Array, framing: Figu
 	}
 }
 
-/**
- * Judges each clip of `gestures` under a key that names a gesture with `checkClip`, parses what passes, and hands the parsed clip to
- * `replaceClip` unless `isDisposed` by then. `load` parses the bytes of a clip that passed. Whatever goes wrong with a clip, or with the option itself, drops it: nothing is signalled
- * and nothing rejects.
- */
-async function adoptClips(
-	load: ClipLoad,
-	options: MountOptions | undefined,
-	replaceClip: Outcome['replaceClip'],
-	isDisposed: () => boolean
-): Promise<void> {
+/** Whether a value is raw bytes or null, judged without ending the figure when its reads throw, as a revoked proxy's do. */
+function isBytesOrNull(value: unknown): value is Uint8Array | null {
 	try {
-		await Promise.all(
-			Object.entries(options?.gestures ?? {}).map(async ([name, bytes]) => {
-				try {
-					if (!isFigureGesture(name) || checkClip(bytes).length > 0) return;
-					const clip = await load(bytes);
-					if (!isDisposed()) replaceClip(name, clip);
-				} catch {
-					// A clip that cannot be judged or loaded leaves figure's own clip playing.
-				}
-			})
-		);
+		return value === null || value instanceof Uint8Array;
 	} catch {
-		// An option that cannot be read as a map of clips drops them all.
+		return false;
 	}
+}
+
+/** Reads `key` of `record`, or undefined when reading throws. */
+function readField(record: object, key: string): unknown {
+	try {
+		return (record as Record<string, unknown>)[key];
+	} catch {
+		return undefined;
+	}
+}
+
+/** The own enumerable keys of `value`, or none when reading them throws, as on a revoked proxy. */
+function ownKeysOf(value: object): readonly string[] {
+	try {
+		return Object.keys(value);
+	} catch {
+		return [];
+	}
+}
+
+/** The mount option named `key`, or undefined when no options were given or reading it throws. */
+function readOption<K extends keyof MountOptions>(options: MountOptions | undefined, key: K): unknown {
+	return options === undefined ? undefined : readField(options, key);
+}
+
+/**
+ * The clip each gesture plays is the result of the last call that named it: bytes that pass `checkClip` and `load` replace
+ * the gesture's clip once they have parsed, bytes that fail the check or the load and `null` restore figure's own clip, and a
+ * top-level `null` restores every gesture and cancels every running clip parse. A clip stays until its replacement has parsed;
+ * a parse an earlier call started or one that ends when `isOver` is dropped. A key that is no `FigureGesture`, a value that is
+ * neither bytes nor null, an unreadable map or field, and the same value as the last call for a gesture change nothing.
+ */
+function createGestureAdoption(load: ClipLoad, replaceClip: Outcome['replaceClip'], isOver: () => boolean): (value: unknown) => void {
+	const calls = new Map<FigureGesture, number>();
+	const latest = new Map<FigureGesture, Uint8Array | null>();
+	const adopt = async (name: FigureGesture, bytes: Uint8Array, call: number) => {
+		let clip: LoadedClip | null = null;
+		try {
+			if (checkClip(bytes).length === 0) clip = await load(bytes);
+		} catch {
+			// A clip that cannot be judged or loaded leaves figure's own clip.
+		}
+		if (call !== calls.get(name) || isOver()) return;
+		replaceClip(name, clip);
+	};
+	const adoptOne = (name: FigureGesture, value: unknown) => {
+		if (!isBytesOrNull(value) || value === latest.get(name)) return;
+		latest.set(name, value);
+		const call = (calls.get(name) ?? 0) + 1;
+		calls.set(name, call);
+		if (value === null) replaceClip(name, null);
+		else void adopt(name, value, call);
+	};
+	return (value) => {
+		if (isOver()) return;
+		if (value === null) {
+			for (const name of Object.values(figureGesture)) adoptOne(name, null);
+			return;
+		}
+		if (typeof value !== 'object') return;
+		for (const key of ownKeysOf(value)) {
+			if (isFigureGesture(key)) adoptOne(key, readField(value, key));
+		}
+	};
 }
 
 /**
@@ -336,7 +390,7 @@ function createRoomAdoption(load: RoomLoad, show: (room: Object3D | null) => voi
 		show(room);
 	};
 	return (value) => {
-		if (isOver() || value === latest || !isRoomValue(value)) return;
+		if (isOver() || value === latest || !isBytesOrNull(value)) return;
 		latest = value;
 		const call = ++calls;
 		if (value === null) show(null);
@@ -344,32 +398,10 @@ function createRoomAdoption(load: RoomLoad, show: (room: Object3D | null) => voi
 	};
 }
 
-/** Whether a value is a room's bytes or the none, judged without ending the figure when its reads throw, as a revoked proxy's do. */
-function isRoomValue(value: unknown): value is Uint8Array | null {
-	try {
-		return value === null || value instanceof Uint8Array;
-	} catch {
-		return false;
-	}
-}
-
-/** The room the mount option names, or undefined for an option that cannot be read. */
-function startingRoom(options: MountOptions | undefined): unknown {
-	try {
-		return options?.room;
-	} catch {
-		return undefined;
-	}
-}
-
 /** The framing the figure's first frame is drawn in: the option's, or the default for a value that is no framing or an option that cannot be read. */
 function startingFraming(options: MountOptions | undefined): FigureFraming {
-	try {
-		const named: unknown = options?.framing;
-		return isFigureFraming(named) ? named : defaultFraming;
-	} catch {
-		return defaultFraming;
-	}
+	const named = readOption(options, 'framing');
+	return isFigureFraming(named) ? named : defaultFraming;
 }
 
 /** What `mount` does, with `loads` as the parse of a clip's and a room's bytes: the seam through which a test controls when a parse ends and how. */
@@ -386,10 +418,12 @@ export async function mountWithLoads(loads: Loads, canvas: HTMLCanvasElement, by
 	const { signal, release, think, listen, speak, gesture, frame, replaceClip, showRoom } = await start(canvas, bytes, startingFraming(options), give).catch(() => ended(figureSignal.refused));
 	give(signal);
 	let disposed = false;
-	const adoptRoom = createRoomAdoption(loads.room, showRoom, () => disposed || current !== figureSignal.drawn);
+	const isOver = () => disposed || current !== figureSignal.drawn;
+	const adoptGestures = createGestureAdoption(loads.clip, replaceClip, isOver);
+	const adoptRoom = createRoomAdoption(loads.room, showRoom, isOver);
 	if (signal === figureSignal.drawn) {
-		void adoptClips(loads.clip, options, replaceClip, () => disposed);
-		adoptRoom(startingRoom(options));
+		adoptGestures(readOption(options, 'gestures'));
+		adoptRoom(readOption(options, 'room'));
 	}
 	return {
 		get signal() {
@@ -405,6 +439,7 @@ export async function mountWithLoads(loads: Loads, canvas: HTMLCanvasElement, by
 		speak,
 		gesture,
 		frame,
+		gestures: adoptGestures,
 		room: adoptRoom
 	};
 }

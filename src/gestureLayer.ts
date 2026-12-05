@@ -51,9 +51,9 @@ interface PlayedBone {
 export interface GestureLayer {
 	/** The clip a gesture started now would play: figure's own until a loaded clip replaces it. */
 	clipOf(name: FigureGesture): ClipTiming;
-	/** Replaces the clip of `name` for the gestures that start after this call, with the owned bones of `loaded` the figure has, on the fades of figure's own clip. A second replace for the same name must keep resting the bones a running gesture's earlier clip turns; today each name is replaced at most once per mount. */
-	replace(name: FigureGesture, loaded: LoadedClip): void;
-	/** The nodes of every bone any clip of the layer turns now, which the frame brings to the base pose before the layer applies. */
+	/** Replaces the clip of `name` for the gestures that start after this call, with the owned bones of `loaded` the figure has on the fades of figure's own clip, or restores figure's own clip when `loaded` is null. */
+	replace(name: FigureGesture, loaded: LoadedClip | null): void;
+	/** The nodes of every bone any clip installed in the layer has turned, which the frame brings to the base pose before the layer applies. */
 	readonly nodes: readonly Object3D[];
 	/** Turns each bone the clip of `play` has a track for from the turn it holds now toward the clip's sample, by the clip's weight for that bone and the bone's lag. */
 	apply(play: GesturePlay): void;
@@ -63,16 +63,15 @@ export interface GestureLayer {
 export function createGestureLayer(humanoid: VRMHumanoid): GestureLayer {
 	const playedBones = new WeakMap<ClipTiming, readonly PlayedBone[]>();
 	const current = new Map<FigureGesture, ClipTiming>();
+	const touchedNodes = new Set<Object3D>();
 	const sample = new Quaternion();
 	let nodes: readonly Object3D[] = [];
 
-	const refreshNodes = () => {
-		nodes = [...new Set([...current.values()].flatMap((clip) => playedBones.get(clip)!.map(({ node }) => node)))];
-	};
 	const use = (name: FigureGesture, clip: ClipTiming, bones: readonly PlayedBone[]) => {
 		playedBones.set(clip, bones);
 		current.set(name, clip);
-		refreshNodes();
+		for (const { node } of bones) touchedNodes.add(node);
+		nodes = [...touchedNodes];
 	};
 	for (const [name, clip] of Object.entries(gestureClips) as [FigureGesture, (typeof gestureClips)[FigureGesture]][]) {
 		const bones = (Object.entries(clip.keys) as [ClipBone, readonly TurnKey[]][]).map(([bone, keys]) => ({
@@ -85,6 +84,10 @@ export function createGestureLayer(humanoid: VRMHumanoid): GestureLayer {
 	return {
 		clipOf: (name) => current.get(name)!,
 		replace(name, loaded) {
+			if (loaded === null) {
+				current.set(name, gestureClips[name]);
+				return;
+			}
 			const bones = [...loaded.rotations].flatMap(([bone, track]): PlayedBone[] => {
 				if (!isClipBone(bone)) return [];
 				const node = humanoid.getNormalizedBoneNode(bone);

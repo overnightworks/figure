@@ -252,22 +252,71 @@ describe('runCommand', () => {
 		expect(codesPrinted()).toContain('not_vrm');
 	});
 
+	it('exits 0 with one line per file when checking multiple conformant figures, clips or rooms in one call', () => {
+		const firstFigure = writeFigure('a.vrm', buildVrmGlb());
+		const secondFigure = writeFigure('b.vrm', buildVrmGlb());
+		expect(runCommand(['check', firstFigure, secondFigure], output)).toBe(0);
+		expect(stdout).toEqual([`${firstFigure}: passes every rule`, `${secondFigure}: passes every rule`]);
+		expect(stderr).toEqual([]);
+
+		stdout = [];
+		const firstClip = writeFigure('a.vrma', buildClipGlb());
+		const secondClip = writeFigure('b.vrma', buildClipGlb());
+		expect(runCommand(['check', '--as', 'clip', firstClip, secondClip], output)).toBe(0);
+		expect(stdout).toEqual([`${firstClip}: passes every rule`, `${secondClip}: passes every rule`]);
+		expect(stderr).toEqual([]);
+
+		stdout = [];
+		const firstRoom = writeFigure('a.room.glb', buildRoomGlb());
+		const secondRoom = writeFigure('b.room.glb', buildRoomGlb());
+		expect(runCommand(['check', '--as', 'room', firstRoom, secondRoom], output)).toBe(0);
+		expect(stdout).toEqual([`${firstRoom}: passes every rule`, `${secondRoom}: passes every rule`]);
+		expect(stderr).toEqual([]);
+	});
+
+	it('checks every file and exits 1 with file-prefixed refusals when any file is refused', () => {
+		const good = writeFigure('ok.vrm', buildVrmGlb());
+		const bad = writeFigure('bad.vrm', new TextEncoder().encode('not a model'));
+		expect(runCommand(['check', good, bad], output)).toBe(1);
+		expect(stdout).toEqual([`${good}: passes every rule`, expect.stringMatching(new RegExp(`^${bad.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')}: not_glb\\b`))]);
+		expect(stderr).toEqual([]);
+
+		stdout = [];
+		expect(runCommand(['check', bad, good], output)).toBe(1);
+		expect(stdout).toEqual([expect.stringMatching(new RegExp(`^${bad.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')}: not_glb\\b`)), `${good}: passes every rule`]);
+		expect(stderr).toEqual([]);
+	});
+
+	it('checks every file and exits 2 when any file cannot be read, ahead of a refusal', () => {
+		const good = writeFigure('ok.vrm', buildVrmGlb());
+		const bad = writeFigure('bad.vrm', new TextEncoder().encode('not a model'));
+		const missing = join(directory, 'missing.vrm');
+
+		expect(runCommand(['check', bad, missing, good], output)).toBe(2);
+		expect(stdout).toEqual([expect.stringMatching(new RegExp(`^${bad.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')}: not_glb\\b`)), `${good}: passes every rule`]);
+		expect(stderr).toEqual([expect.stringContaining(missing)]);
+
+		stdout = [];
+		stderr = [];
+		expect(runCommand(['check', missing, bad], output)).toBe(2);
+		expect(stdout).toEqual([expect.stringMatching(new RegExp(`^${bad.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')}: not_glb\\b`))]);
+		expect(stderr).toEqual([expect.stringContaining(missing)]);
+	});
+
 	it.each([
 		['no command', []],
 		['an unknown command', ['draw', 'a.glb']],
 		['no file', ['check']],
-		['more than one file', ['check', 'a.glb', 'b.glb']],
 		['--as without a value', ['check', '--as']],
 		['--as without a file', ['check', '--as', 'clip']],
 		['--as room without a file', ['check', '--as', 'room']],
 		['--as with a value that is neither clip nor room', ['check', '--as', 'figure', 'a.glb']],
 		['--as after the file', ['check', 'a.glb', '--as', 'clip']],
-		['more than one file under --as clip', ['check', '--as', 'clip', 'a.vrma', 'b.vrma']],
-		['more than one file under --as room', ['check', '--as', 'room', 'a.glb', 'b.glb']]
+		['a second --as after a file', ['check', '--as', 'clip', 'a.vrma', '--as', 'room', 'b.glb']]
 	])('exits 2 for %s', (_name, argv) => {
 		expect(runCommand(argv, output)).toBe(2);
 		expect(stdout).toEqual([]);
 		expect(stderr).toHaveLength(1);
-		expect(stderr[0]).toContain('usage: figure check [--as clip|room] <file>');
+		expect(stderr[0]).toContain('usage: figure check [--as clip|room] <file>...');
 	});
 });

@@ -302,6 +302,15 @@ describe('the gesture layer with a clip a persona wrote', () => {
 
 		expect(turnOf(boneNode('leftUpperArm'))).toBeCloseTo(smallTurn, 3);
 	});
+
+	it('restores figure\'s own clip when replaced with null', async () => {
+		layer.replace(figureGesture.wave, await loadedFrom(conformantTrack()));
+		expect(layer.clipOf(figureGesture.wave)).not.toBe(gestureClips.wave);
+
+		layer.replace(figureGesture.wave, null);
+
+		expect(layer.clipOf(figureGesture.wave)).toBe(gestureClips.wave);
+	});
 });
 
 describe('the frame with a clip a persona wrote', () => {
@@ -361,5 +370,18 @@ describe('the frame with a clip a persona wrote', () => {
 
 		expect(withClip - withoutClip).toBeCloseTo(smallTurn, 2);
 		expect(turnOfBone('spine') - withClip).toBeCloseTo(breath, 3);
+	});
+
+	it('keeps resting bones an earlier clip turned after the gesture is replaced or restored to null', async () => {
+		await startLoaded(holdTrack('leftLowerArm', smallTurn), holdTrack('leftHand', smallTurn));
+		stage.draw(playing(holdSeconds / 2), 0.01, true);
+		expect(turnOfBone('leftLowerArm')).toBeGreaterThan(0);
+		expect(turnOfBone('leftHand')).toBeGreaterThan(0);
+
+		stage.gestures.replace(figureGesture.wave, null);
+		stage.draw({ ...resting, gesture: null }, 0.01, true);
+
+		expect(turnOfBone('leftLowerArm')).toBe(0);
+		expect(turnOfBone('leftHand')).toBe(0);
 	});
 });

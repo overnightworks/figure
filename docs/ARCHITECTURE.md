@@ -2,7 +2,7 @@
 
 ## 1. Context and Scope
 
-figure is a framework-free TypeScript ESM package. It holds the check, the profile's rules for a VRM 1.0 figure: a pure function from a file's bytes to a list of refusals, its siblings for a persona's gesture clip (a `.vrma` file) and room (one static GLB of unlit materials), and the command `figure check [--as clip|room] <file>` around all three; and the drawing export `overnightworks-figure/draw`, whose `mount` draws a figure into an app's canvas and keeps it alive until the app disposes it, with a persona's clip and room when the app hands them. Three callers use it: a person or a CI job runs the command in Node, an app calls `mount`, which runs the check before three parses a byte, and an app may run the check itself before it keeps a file, as the fleet's calling standard allows.
+figure is a framework-free TypeScript ESM package. It holds the check, the profile's rules for a VRM 1.0 figure: a pure function from a file's bytes to a list of refusals, its siblings for a persona's gesture clip (a `.vrma` file) and room (one static GLB of unlit materials), and the command `figure check [--as clip|room] <file>...` around all three; and the drawing export `overnightworks-figure/draw`, whose `mount` draws a figure into an app's canvas and keeps it alive until the app disposes it, with a persona's clip and room when the app hands them. Three callers use it: a person or a CI job runs the command in Node, an app calls `mount`, which runs the check before three parses a byte, and an app may run the check itself before it keeps a file, as the fleet's calling standard allows.
 
 ```mermaid
 flowchart LR
@@ -51,10 +51,10 @@ flowchart TD
 - `cli.ts` is the one filesystem boundary and the one output owner; `bin.ts` hands it the process streams.
 - `index.ts` exports the three checks, the codes, the three profiles, `figureGesture` and `figureFraming`; `overnightworks-figure/codes` and `/profile` export a subset. No module they reach imports three. `overnightworks-figure/vocabulary.json` is a published artefact owned by `figureGesture`, `figureFraming` and `figureMood`: `scripts/write_vocabulary.mjs` writes it after `tsc`, and `scripts/check_packed_tarball.sh` compares it with the installed sets.
 - `draw.ts` is the one module of `overnightworks-figure/draw`: it exports `mount`, `figureSignal` and the types of `mountOptions.ts` (the handle, the options, the sounds), so no declaration of the export names a three type. `mount` is `figureMount.ts`' `mountWithLoads` given `loadClip` and `loadRoom`; tests give it another parse of either.
-- `figureMount.ts` owns the loop: one animation frame request at a time, the one place that draws. It runs only while the page is visible and the canvas is in the viewport, reads `prefers-reduced-motion` each frame, feeds each frame's interval to `frameTimeGuard.ts` and ends the figure with `slow` or, on `webglcontextlost`, with `lost`. No context is restored.
+- `figureMount.ts` owns the loop: one animation frame request at a time, the one place that draws. It runs only while the page is visible and the canvas is in the viewport, reads `prefers-reduced-motion` each frame, feeds each frame's interval to `frameTimeGuard.ts`, and ends the figure with `slow` or, on `webglcontextlost`, with `lost`, releasing GPU resources at once. No context is restored.
 - `figureMotion.ts` owns the order of the states (speaking over thinking over listening over idle) and the blending between them: a pure function of the facts the host reported, the elapsed seconds and a source of chance. The host reports a fact and the package decides the motion. `idleMotion.ts` is its idle layer; `gestureClips.ts` owns the clips' keys, the bones a clip plays and their lags. A gesture is a moment, not a state: it is dropped under reduced motion, while the page is hidden and on a figure that ended. A framing and a room are states: they are recorded also while the page is hidden.
 - `framingCamera.ts` owns where the camera stands and how it eases, pure; the camera does not depend on the room, so the far plane bounds how deep a room can show. `figureFrame.ts` owns the picture: camera, lights, the transparent clear colour, the room in its scene, the drawing buffer's size and the order in which the layers write the bones.
-- `clipLoader.ts` and `roomLoader.ts` parse a `.vrma` or a room that the check passed: the check is the only gate, and `figureMount.ts` never hands a loader a byte the check refused. A clip or room is checked and parsed after `drawn`, without `mount` waiting; a refused or failed one, a load an earlier call started and one that ends after `dispose` show nothing, are freed and give no signal. The last room call wins.
+- `clipLoader.ts` and `roomLoader.ts` parse a `.vrma` or a room that the check passed: the check is the only gate, and `figureMount.ts` never hands a loader a byte the check refused. A clip or room is checked and parsed after `drawn`, without `mount` waiting; a refused or failed one, a load an earlier call started and one that ends after `dispose` or the figure's end show nothing, are freed and give no signal. The last call wins for the room and for each gesture.
 - `voiceTap.ts` is the package's only touch of a host's audio graph: one analyser per voice, on the voice's own context, disconnected on the next voice, `dispose` and the figure's end. It creates no context and plays nothing; only `figureMount.ts` imports it.
 - `soundMouth.ts` owns the one table from IPA sounds to a mouth goal and, per frame, the goal of the sound the host's player has reached; `vowelWeights.ts` gives the analyser's mouth where no known sound covers the moment.
 
@@ -117,12 +117,12 @@ sequenceDiagram
                         M->>F: the room replaces the last one, unless a later call or dispose came first
                     end
                 end
-                opt options.gestures holds a clip under a gesture's name
+                opt options.gestures or gestures(clips) holds a clip under a gesture's name
                     M->>K: checkClip(clip bytes)
                     opt no refusal
                         M->>P: loadClip(clip bytes), without waiting
-                        P-->>M: rotation tracks, or an error that drops the clip
-                        M->>F: the gesture's clip replaces figure's own, unless disposed
+                        P-->>M: rotation tracks, or an error that restores figure's own clip
+                        M->>F: the gesture's clip replaces figure's own, unless a later call or end came first
                     end
                 end
                 loop each animation frame while the page is visible and the canvas is in the viewport, until dispose

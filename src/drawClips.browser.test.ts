@@ -1,6 +1,6 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { buildArmUpClip, buildClipGlb, buildClipGlbOfSize, filesTheLibraryThrowsOn } from '../tests/clipFixtures.js';
-import { type FaceFeature, type Spot, nextFrame } from '../tests/browserCanvas.js';
+import { type FaceFeature, type Spot, nextFrame, restorePageVisibility, setPageVisibility } from '../tests/browserCanvas.js';
 import { startFigureWatch, type FigureWatch } from '../tests/figureWatch.js';
 import { gestureClips, gestureLengthSeconds } from './gestureClips.js';
 import { loadClip } from './clipLoader.js';
@@ -78,6 +78,7 @@ describe('mount with the clips of a persona', { timeout: 60_000 }, () => {
 
 	afterEach(() => {
 		window.removeEventListener('unhandledrejection', onUnhandledRejection);
+		restorePageVisibility();
 		watch.end();
 	});
 
@@ -240,5 +241,150 @@ describe('mount with the clips of a persona', { timeout: 60_000 }, () => {
 		const { canvas, handle, resting } = await mountWith({});
 
 		await expectNeutralWave(canvas, resting, handle);
+	});
+
+	/** One held clip parse: finishes with figure's own loader or rejects on command. */
+	function holdClipLoad() {
+		const parses: { finish(): Promise<void>; fail(): void }[] = [];
+		const load: ClipLoad = (bytes) =>
+			new Promise((resolve, reject) => {
+				parses.push({
+					finish: async () => resolve(await loadClip(bytes)),
+					fail: () => reject(new Error('the parse failed'))
+				});
+			});
+		return { load, parses };
+	}
+
+	it('plays a clip supplied after mount via gestures() once parsed', async () => {
+		const held = holdClipLoad();
+		const { canvas, handle, resting, signals } = await mountWith({}, held.load);
+		handle.gestures({ [figureGesture.wave]: holdingClip() });
+		expect(held.parses).toHaveLength(1);
+		await expectNeutralWave(canvas, resting, handle);
+
+		await held.parses[0]!.finish();
+		await nextFrame();
+		handle.gesture(figureGesture.wave);
+		expect(isRaised(await featuresAfter(canvas, afterNeutralWaveSeconds), resting)).toBe(true);
+		expect(signals).toEqual([figureSignal.drawn]);
+		expect(problems).toEqual([]);
+	});
+
+	it.each([
+		['first then second', [0, 1]],
+		['second then first', [1, 0]]
+	] as const)('applies the last gestures() call when parses finish %s', async (_, order) => {
+		const held = holdClipLoad();
+		const { canvas, handle, resting } = await mountWith({}, held.load);
+		handle.gestures({ [figureGesture.wave]: buildArmUpClip(1) });
+		handle.gestures({ [figureGesture.wave]: holdingClip() });
+		for (const index of order) await held.parses[index]!.finish();
+		await nextFrame();
+
+		handle.gesture(figureGesture.wave);
+		expect(isRaised(await featuresAfter(canvas, afterNeutralWaveSeconds), resting)).toBe(true);
+		expect(problems).toEqual([]);
+	});
+
+	it('keeps the clip of the last gestures() call when an earlier parse fails', async () => {
+		const held = holdClipLoad();
+		const { canvas, handle, resting } = await mountWith({}, held.load);
+		handle.gestures({ [figureGesture.wave]: buildArmUpClip(1) });
+		handle.gestures({ [figureGesture.wave]: holdingClip() });
+		await held.parses[1]!.finish();
+		held.parses[0]!.fail();
+		await nextFrame();
+
+		handle.gesture(figureGesture.wave);
+		expect(isRaised(await featuresAfter(canvas, afterNeutralWaveSeconds), resting)).toBe(true);
+		expect(problems).toEqual([]);
+	});
+
+	it.each([
+		['gestures({ wave: null })', (handle: { gestures: (clips: Record<string, Uint8Array | null> | null) => void }) => handle.gestures({ [figureGesture.wave]: null })],
+		['gestures(null)', (handle: { gestures: (clips: Record<string, Uint8Array | null> | null) => void }) => handle.gestures(null)]
+	])('restores figure\'s own clip at once and cancels an in-flight parse with %s', async (_, clear) => {
+		const held = holdClipLoad();
+		const { canvas, handle, resting } = await mountWith({ [figureGesture.wave]: holdingClip() }, held.load);
+		await held.parses[0]!.finish();
+		await nextFrame();
+		handle.gestures({ [figureGesture.wave]: holdingClip() });
+		clear(handle);
+		await held.parses[1]!.finish();
+		await nextFrame();
+
+		await expectNeutralWave(canvas, resting, handle);
+		expect(problems).toEqual([]);
+	});
+
+	it.each([
+		['fails the check', () => new Uint8Array(8), false],
+		['fails the load', () => holdingClip(), true]
+	])('restores figure\'s own clip when a replacement clip %s', async (_, replacement, reachesLoad) => {
+		const held = holdClipLoad();
+		const { canvas, handle, resting } = await mountWith({ [figureGesture.wave]: holdingClip() }, held.load);
+		await held.parses[0]!.finish();
+		await nextFrame();
+
+		handle.gestures({ [figureGesture.wave]: replacement() });
+		if (reachesLoad) held.parses[1]!.fail();
+		await nextFrame();
+
+		await expectNeutralWave(canvas, resting, handle);
+		expect(problems).toEqual([]);
+	});
+
+	it('ignores duplicate values, invalid maps or entries, revoked proxies, and throwing fields without disturbing a clip', async () => {
+		const clip = holdingClip();
+		const held = holdClipLoad();
+		const { canvas, handle, resting } = await mountWith({ [figureGesture.wave]: clip }, held.load);
+		await held.parses[0]!.finish();
+		const { proxy: revokedMap, revoke: revokeMap } = Proxy.revocable({}, {});
+		revokeMap();
+		const { proxy: revokedBytes, revoke: revokeBytes } = Proxy.revocable(new Uint8Array(4), {});
+		revokeBytes();
+
+		handle.gestures({ [figureGesture.wave]: clip });
+		for (const bad of [undefined, 42, 'wave', revokedMap, { bow: holdingClip() }, { [figureGesture.wave]: 42 }, { [figureGesture.wave]: revokedBytes }, unreadable({}, figureGesture.wave)]) {
+			expect(() => handle.gestures(bad as unknown as NonNullable<MountOptions['gestures']>)).not.toThrow();
+		}
+
+		expect(held.parses).toHaveLength(1);
+		handle.gesture(figureGesture.wave);
+		expect(isRaised(await featuresAfter(canvas, afterNeutralWaveSeconds), resting)).toBe(true);
+		expect(problems).toEqual([]);
+	});
+
+	it('ignores gestures() after dispose or slow and drops a parse that finishes after slow', async () => {
+		const disposedHeld = holdClipLoad();
+		const disposed = await mountWith({}, disposedHeld.load);
+		disposed.handle.dispose();
+		expect(() => disposed.handle.gestures({ [figureGesture.wave]: holdingClip() })).not.toThrow();
+		expect(disposedHeld.parses).toHaveLength(0);
+
+		watch.end();
+		watch = startFigureWatch(true);
+		const slowHeld = holdClipLoad();
+		const slow = await watch.mountFigure(undefined, { gestures: { [figureGesture.wave]: holdingClip() } }, slowHeld.load);
+		await vi.waitFor(() => expect(slow.handle.signal).toBe(figureSignal.slow), { timeout: 15000 });
+		await slowHeld.parses[0]!.finish();
+		expect(() => slow.handle.gestures({ [figureGesture.wave]: holdingClip() })).not.toThrow();
+		expect(slowHeld.parses).toHaveLength(1);
+		expect(problems).toEqual([]);
+	});
+
+	it('keeps a clip supplied while the page is hidden and plays it once visible', async () => {
+		const held = holdClipLoad();
+		const { canvas, handle, resting } = await mountWith({}, held.load);
+		setPageVisibility('hidden');
+
+		handle.gestures({ [figureGesture.wave]: holdingClip() });
+		await held.parses[0]!.finish();
+		await nextFrame();
+		setPageVisibility('visible');
+
+		handle.gesture(figureGesture.wave);
+		expect(isRaised(await featuresAfter(canvas, afterNeutralWaveSeconds), resting)).toBe(true);
 	});
 });

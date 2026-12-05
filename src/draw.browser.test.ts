@@ -1,5 +1,6 @@
 import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
 import { cdp } from 'vitest/browser';
+import { VRMUtils } from '@pixiv/three-vrm';
 import { buildConformantVrm, buildVrmGlbWithImages } from '../tests/figureFixtures.js';
 import { buildFigureTexturePng, buildPng } from '../tests/glbBuilder.js';
 import { buildRoomGlb } from '../tests/roomBuilder.js';
@@ -166,17 +167,26 @@ describe('mount in a browser', () => {
 		expect(signals).toEqual([figureSignal.lost]);
 	});
 
-	it('resolves with lost, never drawn, on a canvas whose context is lost while the figure loads, and requests no frame', async () => {
+	it('resolves with lost, never drawn, on a canvas whose context is lost while the figure loads, releases the VRM at once and requests no frame', async () => {
+		const deepDispose = vi.spyOn(VRMUtils, 'deepDispose');
 		const canvas = newCanvas();
 		const signals: FigureSignal[] = [];
-		const mounting = mount(canvas, buildConformantVrm(), { onSignal: (signal) => signals.push(signal) });
-		loseContext(canvas);
-		const handle = await mounting;
-		handles.push(handle);
+		try {
+			const mounting = mount(canvas, buildConformantVrm(), { onSignal: (signal) => signals.push(signal) });
+			loseContext(canvas);
+			const handle = await mounting;
+			handles.push(handle);
 
-		expect(handle.signal).toBe(figureSignal.lost);
-		expect(signals).toEqual([figureSignal.lost]);
-		expect(frames.requested).toBe(0);
+			expect(handle.signal).toBe(figureSignal.lost);
+			expect(signals).toEqual([figureSignal.lost]);
+			expect(frames.requested).toBe(0);
+			expect(deepDispose).toHaveBeenCalledTimes(1);
+			handle.dispose();
+			handle.dispose();
+			expect(deepDispose).toHaveBeenCalledTimes(1);
+		} finally {
+			deepDispose.mockRestore();
+		}
 	});
 
 	it('gives its first signal before the promise resolves and the handle carries it', async () => {
@@ -514,17 +524,23 @@ describe('mount in a browser', () => {
 			expect(signals).toEqual([figureSignal.lost]);
 		});
 
-		it('disposes a lost figure twice without an error, and gives no signal for it', async () => {
+		it('disposes a lost figure twice without an error, releases the VRM once on loss, and gives no signal for dispose', async () => {
+			const deepDispose = vi.spyOn(VRMUtils, 'deepDispose');
 			const canvas = attachedCanvas();
-			const { handle, signals } = await mountOn(canvas, buildConformantVrm());
-			await pictureNow();
-			loseContext(canvas);
-			await vi.waitFor(() => expect(signals).toContain(figureSignal.lost));
+			try {
+				const { handle, signals } = await mountOn(canvas, buildConformantVrm());
+				await pictureNow();
+				loseContext(canvas);
+				await vi.waitFor(() => expect(signals).toContain(figureSignal.lost));
 
-			handle.dispose();
-
-			expect(() => handle.dispose()).not.toThrow();
-			expect(signals).toEqual([figureSignal.drawn, figureSignal.lost]);
+				expect(deepDispose).toHaveBeenCalledTimes(1);
+				handle.dispose();
+				expect(() => handle.dispose()).not.toThrow();
+				expect(deepDispose).toHaveBeenCalledTimes(1);
+				expect(signals).toEqual([figureSignal.drawn, figureSignal.lost]);
+			} finally {
+				deepDispose.mockRestore();
+			}
 		});
 
 		it('gives no signal when a living figure is disposed on purpose', async () => {
@@ -642,15 +658,23 @@ describe('mount in a browser', () => {
 				expect(second.signals).toEqual([figureSignal.drawn]);
 			});
 
-			it('disposes a slow figure twice without an error, and gives no further signal', async () => {
-				const { handle, signals } = await mountOn(attachedCanvas(), buildConformantVrm());
-				await vi.waitFor(() => expect(clock.pending).toBe(1));
-				runFrames(clock, 40, 60);
+			it('releases GPU resources once on slow before dispose, loses the context, and disposes twice without error', async () => {
+				const deepDispose = vi.spyOn(VRMUtils, 'deepDispose');
+				const canvas = attachedCanvas();
+				try {
+					const { handle, signals } = await mountOn(canvas, buildConformantVrm());
+					await vi.waitFor(() => expect(clock.pending).toBe(1));
+					runFrames(clock, 40, 60);
 
-				handle.dispose();
-
-				expect(() => handle.dispose()).not.toThrow();
-				expect(signals).toEqual([figureSignal.drawn, figureSignal.slow]);
+					expect(deepDispose).toHaveBeenCalledTimes(1);
+					expect(canvas.getContext('webgl2')?.isContextLost()).toBe(true);
+					handle.dispose();
+					expect(() => handle.dispose()).not.toThrow();
+					expect(deepDispose).toHaveBeenCalledTimes(1);
+					expect(signals).toEqual([figureSignal.drawn, figureSignal.slow]);
+				} finally {
+					deepDispose.mockRestore();
+				}
 			});
 		});
 	});
@@ -695,6 +719,8 @@ describe('mount in a browser', () => {
 			'speak with null': (handle) => handle.speak(null),
 			gesture: (handle) => handle.gesture(figureGesture.wave),
 			frame: (handle) => handle.frame(figureFraming.fullBody),
+			'gestures with clips': (handle) => handle.gestures({ [figureGesture.wave]: new Uint8Array(4) }),
+			'gestures with null': (handle) => handle.gestures(null),
 			'room with bytes': (handle) => handle.room(buildRoomGlb()),
 			'room with null': (handle) => handle.room(null),
 			dispose: (handle) => handle.dispose()

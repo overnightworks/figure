@@ -2,7 +2,7 @@
 
 The fleet's VRM 1.0 profile as a check: the framework-free TypeScript ESM package `overnightworks-figure`.
 
-figure ships three things. The check, `figure check <file>` and `checkFigure(bytes)`, tells whether a figure file meets the
+figure ships three things. The check, `figure check <file>...` and `checkFigure(bytes)`, tells whether figure files meet the
 profile's container, VRM and budget rules; its siblings judge a gesture clip (`--as clip`, `checkClip`) and a persona's room,
 one static GLB of unlit materials (`--as room`, `checkRoom`). The drawing, `mount` from `overnightworks-figure/draw`, draws a
 figure that passes into an app's canvas and lets the app drive it: idle motion, thinking, listening, waving and speaking, and the agent's own room behind it.
@@ -43,7 +43,7 @@ export async function showFigure(canvas: HTMLCanvasElement, figureUrl: string, s
 ```
 
 `mount` never rejects, and the first signal has reached `onSignal` before it resolves. The app reports facts through the
-returned `FigureHandle` (`think`, `listen`, `speak`, `gesture`, `frame`, `room`, `dispose`) and the figure decides its motion.
+returned `FigureHandle` (`think`, `listen`, `speak`, `gesture`, `frame`, `gestures`, `room`, `dispose`) and the figure decides its motion.
 `speak({ voice, sounds })` takes the sounds the speech service timed, and the lips then follow them. Each method's behaviour,
 including its edge cases, is the doc comment of `FigureHandle` in `src/mountOptions.ts`; the options are the doc comments of
 `MountOptions` there, and both ship in the package's types. The names the options and methods take are the keys of
@@ -97,9 +97,9 @@ additive, so read the keys you know. Import it with
 
 | Exit | Meaning | Output |
 |---|---|---|
-| 0 | the file passes every rule | one line on stdout |
-| 1 | the file is refused | one line per refusal on stdout, starting with its code |
-| 2 | no verdict: no file named, a file that cannot be read, an unknown command, an `--as` that is neither `clip` nor `room` | the reason, or the usage line `usage: figure check [--as clip\|room] <file>`, on stderr |
+| 0 | every file passes every rule | one line per file on stdout |
+| 1 | at least one file is refused and every file was read | one line per refusal on stdout, starting with its code (prefixed with `<file>: ` when several files are given) |
+| 2 | no verdict: no file named, an unreadable file, an unknown command, a misplaced or unknown `--as` | the reason, or `usage: figure check [--as clip\|room] <file>...`, on stderr |
 
 `--as` sits between `check` and the file and its value is `clip` or `room`; without it the file is a figure. The codes and
 the exit codes are the contract; the wording of a line is not.

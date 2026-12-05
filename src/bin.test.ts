@@ -104,10 +104,27 @@ describe('the figure command from the build output', () => {
 		expect(result.stdout).toMatch(/^room_material_not_unlit\b/);
 	});
 
+	it('checks multiple files in one invocation and exits 1 with the failing file named when one is refused', () => {
+		const first = join(directory, 'first.vrm');
+		const second = join(directory, 'second.vrm');
+		writeFileSync(first, buildConformantVrm());
+		writeFileSync(second, buildConformantVrm());
+		const passed = figure('check', first, second);
+		expect(passed.status).toBe(0);
+		expect(passed.stdout.trim().split('\n')).toEqual([`${first}: passes every rule`, `${second}: passes every rule`]);
+
+		const bad = join(directory, 'bad.vrm');
+		writeFileSync(bad, 'plain text');
+		const refused = figure('check', first, bad);
+		expect(refused.status).toBe(1);
+		expect(refused.stdout).toContain(`${first}: passes every rule`);
+		expect(refused.stdout).toContain(`${bad}: not_glb:`);
+	});
+
 	it('exits 2 with the usage line for a value of --as that is neither clip nor room', () => {
 		const result = figure('check', '--as', 'figure', join(directory, 'a.glb'));
 		expect(result.status).toBe(2);
-		expect(result.stderr).toContain('usage: figure check [--as clip|room] <file>');
+		expect(result.stderr).toContain('usage: figure check [--as clip|room] <file>...');
 	});
 
 	it('exits 2 when it cannot read the file', () => {
