@@ -1,0 +1,7 @@
+claim_id = "ef2f4a6b98eb4f0c8b1f00ac325c23de"
+agent = "Claude 602bc983-c711-41cc-ac18-b4282fededc5"
+role = "builder"
+base = "e5f07222e227652c78347b074d39ed80185dc324"
+branch = "claude/issue-208-the-frame-clock-never-runs-backwards"
+scope = ["src/drawDriving.browser.test.ts", "src/figureMount.ts"]
+opened_commit = "577059c835ed95f8b8df2e390a0ab4ec9eaf180b"
