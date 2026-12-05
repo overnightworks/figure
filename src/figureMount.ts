@@ -144,9 +144,11 @@ function createFrameDrawer(stage: FigureStage, canvas: HTMLCanvasElement, state:
 			previousTime = performance.now();
 			drawAt(previousTime, true);
 		},
+		/** A frame timestamp can precede the clock read the last frame or a resume took; such a frame counts no time and the clock stays where it was. */
 		next: (time: number) => {
-			const intervalMilliseconds = time - previousTime;
-			drawAt(time);
+			const frameTime = Math.max(time, previousTime);
+			const intervalMilliseconds = frameTime - previousTime;
+			drawAt(frameTime);
 			return intervalMilliseconds;
 		}
 	};
