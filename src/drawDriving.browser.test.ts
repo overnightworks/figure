@@ -6,7 +6,8 @@ import { centreOf, coversSomething, emulateReducedMotion, mouthDepthBelowNose, r
 import { appendWatchCanvas, handedFrameTimes, type Picture } from '../tests/figureWatch.js';
 import { seededRandom } from '../tests/figureMotionWatch.js';
 import { mount, type FigureHandle } from './draw.js';
-import { figureSignal } from './signals.js';
+import { figureSignal, type FigureSignal } from './signals.js';
+import { frameWindowLength } from './frameTimeGuard.js';
 
 /** How far the nose has to move to the side or up, in pixels at a canvas 200 wide, for a test to call it turned, and how near its resting place it has to be to call it back. */
 const turnedPixels = { side: 10, up: 4 };
@@ -651,6 +652,25 @@ describe('a figure driven by the host', () => {
 		const peak = trace.indexOf(Math.max(...trace));
 		expect(trace[peak]! - resting).toBeGreaterThanOrEqual(nodPixels);
 		expect(trace[peak]! - Math.min(...trace.slice(peak, peak + nodReturnSteps))).toBeGreaterThanOrEqual(nodPixels);
+	});
+
+	it('keeps a frame timestamp that precedes the last clock read from counting as slow time', async () => {
+		const stepMilliseconds = 20;
+		const lagMilliseconds = 100;
+		const signals: FigureSignal[] = [];
+		const stepped = window.requestAnimationFrame;
+		let frame = 0;
+		// Every other frame reports a timestamp earlier than the figure's last one, as a page whose frame time trails its clock does.
+		window.requestAnimationFrame = (callback) =>
+			stepped.call(window, (time) => callback(++frame % 2 === 1 ? time - lagMilliseconds : time));
+		const canvas = appendWatchCanvas();
+		canvases.push(canvas);
+		handles.push(await mount(canvas, buildConformantVrm(), { onSignal: (signal) => signals.push(signal) }));
+		await vi.waitFor(() => expect(clock!.pending).toBe(1), { timeout: 5000 });
+
+		for (let step = 0; step < frameWindowLength; step++) clock!.advance(stepMilliseconds);
+
+		expect(signals).toEqual([figureSignal.drawn]);
 	});
 
 	it('does not nod under reduced motion, with no speaker or with one', async () => {
