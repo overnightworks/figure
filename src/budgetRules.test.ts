@@ -3,7 +3,7 @@ import { componentType } from './accessorRules.js';
 import { checkFigure, checkRoom } from './check.js';
 import { figureProfile, roomProfile } from './profile.js';
 import { buildVrmGlb, vrmJson } from '../tests/figureFixtures.js';
-import { buildRoomGlb, drawing } from '../tests/roomBuilder.js';
+import { buildBudgetRoom, buildRoomGlb, drawing } from '../tests/roomBuilder.js';
 
 type Json = Record<string, any>;
 
@@ -153,6 +153,16 @@ describe('gltf_invalid', () => {
 	it('does not read the accessors of a mode that counts no triangle', () => {
 		expect(codesOf(withPrimitives([{ attributes: {}, mode: 1 }], []))).toEqual([]);
 	});
+
+	it.each([
+		['an indices accessor without a componentType', (json: Json) => delete json.accessors[json.meshes[0].primitives[0].indices].componentType],
+		['an indices accessor whose componentType is not one of glTF', (json: Json) => (json.accessors[json.meshes[0].primitives[0].indices].componentType = 5124)],
+		['a POSITION accessor whose componentType is a number as text', (json: Json) => (json.accessors[json.meshes[0].primitives[0].attributes.POSITION].componentType = '5126')]
+	])('refuses %s as gltf_invalid and names componentType', (_name, change) => {
+		const refusals = checkFigure(buildVrmGlb({ json: vrmJson(change) }));
+		expect(refusals.map(({ code }) => code)).toEqual(['gltf_invalid']);
+		expect(refusals[0]?.detail).toContain('componentType');
+	});
 });
 
 describe('the room draw budgets', () => {
@@ -217,5 +227,9 @@ describe('the room draw budgets', () => {
 			json.meshes[0].primitives.forEach((primitive: Json, index: number) => (json.meshes[0].primitives[index] = { ...primitive, mode: 1 }));
 		};
 		expect(roomCodesOf(lines)).toEqual(['too_many_primitives']);
+	});
+
+	it('passes the synthetic room with the draw and texture budgets filled together', () => {
+		expect(checkRoom(buildBudgetRoom(roomProfile).glb)).toEqual([]);
 	});
 });

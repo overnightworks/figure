@@ -75,10 +75,8 @@ export function keyRefusals(
 	return lastSeconds;
 }
 
-/** Reads an accessor's shape; undefined, with the refusal pushed, when the profile does not take it or its bytes lie outside the file. */
-function locate(json: JsonObject, binary: Uint8Array, accessorIndex: unknown, type: AccessorType, refusals: Refusal[]): Located | undefined {
-	const index = indexOf(accessorIndex);
-	const accessor = objectOf(requiredListOf(json['accessors'])[index]);
+/** Checks an accessor's glTF shape for `type` and returns its positive element count. */
+function validateAccessor(accessor: JsonObject, index: number, type: AccessorType): number {
 	if (accessor['type'] !== type) {
 		unreadable(`accessor ${index} is not ${type}`);
 	}
@@ -93,6 +91,14 @@ function locate(json: JsonObject, binary: Uint8Array, accessorIndex: unknown, ty
 	if (!Number.isInteger(count) || (count as number) < 1) {
 		unreadable(`accessor ${index} has a count that is not a positive integer`);
 	}
+	return count as number;
+}
+
+/** Reads an accessor's shape; undefined, with the refusal pushed, when the profile does not take it or its bytes lie outside the file. */
+function locate(json: JsonObject, binary: Uint8Array, accessorIndex: unknown, type: AccessorType, refusals: Refusal[]): Located | undefined {
+	const index = indexOf(accessorIndex);
+	const accessor = objectOf(requiredListOf(json['accessors'])[index]);
+	const count = validateAccessor(accessor, index, type);
 	const notAllowed = shapeNotAllowed(accessor);
 	if (notAllowed !== undefined) {
 		refusals.push({ code: 'clip_track_not_allowed', detail: `accessor ${index} ${notAllowed}` });
@@ -110,12 +116,12 @@ function locate(json: JsonObject, binary: Uint8Array, accessorIndex: unknown, ty
 	if (start % ALIGNMENT_BYTES !== 0 || accessorOffset % ALIGNMENT_BYTES !== 0) {
 		unreadable(`accessor ${index} starts at a byte, or at an offset into its buffer view, that is not a multiple of ${ALIGNMENT_BYTES}`);
 	}
-	const byteLength = (count as number) * COMPONENTS_OF_TYPE[type] * BYTES_PER_COMPONENT;
+	const byteLength = count * COMPONENTS_OF_TYPE[type] * BYTES_PER_COMPONENT;
 	if (accessorOffset + byteLength > indexOf(bufferView['byteLength']) || start + byteLength > binary.length) {
 		refusals.push({ code: 'clip_keys_invalid', detail: `accessor ${index} reaches past its buffer view or the binary chunk` });
 		return undefined;
 	}
-	return { count: count as number, start };
+	return { count, start };
 }
 
 /** Why the profile does not take an accessor glTF allows, or undefined when it does. */

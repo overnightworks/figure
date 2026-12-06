@@ -3,9 +3,9 @@ import { checkClip, checkFigure, checkRoom } from './check.js';
 import { refusalDescriptions, type Refusal } from './codes.js';
 
 /** The exit codes are quality's: 0 yes, 1 no, 2 could not answer. */
-export const EXIT_PASSED = 0;
-export const EXIT_REFUSED = 1;
-export const EXIT_UNJUDGED = 2;
+const EXIT_PASSED = 0;
+const EXIT_REFUSED = 1;
+const EXIT_UNJUDGED = 2;
 
 export interface Output {
 	readonly stdout: (line: string) => void;

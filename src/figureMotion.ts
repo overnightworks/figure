@@ -1,9 +1,11 @@
 import { figureMood, mouthShape, type FigureMood } from './expressions.js';
-import { armShare, gestureLengthSeconds, type ClipTiming } from './gestureClips.js';
+import { armShare, gestureLengthSeconds, type ClipTiming, type Turn } from './gestureClips.js';
 import type { FigureGesture } from './gestures.js';
 import { breathLean, between, createIdleMotion, longestStepSeconds } from './idleMotion.js';
 import type { MouthGoal } from './soundMouth.js';
 import { silence, type VowelWeights } from './vowelWeights.js';
+
+export type { Turn } from './gestureClips.js';
 
 /**
  * The figure's motion as a function of the facts the host reports, the time and a source of chance, with no three and no DOM: it
@@ -46,13 +48,6 @@ export type MoodWeights = Readonly<Record<FigureMood, number>>;
 export interface SpeakerOffset {
 	readonly across: number;
 	readonly down: number;
-}
-
-/** A rotation in radians about the three axes. */
-export interface Turn {
-	readonly yaw: number;
-	readonly pitch: number;
-	readonly roll: number;
 }
 
 /** What the figure's parts are set to for one frame. */
@@ -396,6 +391,29 @@ function createGestureMotion(clipOf: ClipOf): GestureMotion {
 	};
 }
 
+/** The eased gaze for the head and the eyes, reporting a large shift of its goal so the idle layer can bring a blink forward. */
+interface GazeMotion {
+	advance(goal: Gaze, listening: boolean, step: number, reducedMotion: boolean): { readonly head: Gaze; readonly eyes: Gaze };
+}
+
+function createGazeMotion(onLargeShift: () => void): GazeMotion {
+	let head: Gaze = { yaw: 0, pitch: 0 };
+	let eyes: Gaze = { yaw: 0, pitch: 0 };
+	let previousGoal: Gaze = head;
+	return {
+		advance(goal, listening, step, reducedMotion) {
+			if (!reducedMotion && Math.hypot(goal.yaw - previousGoal.yaw, goal.pitch - previousGoal.pitch) > largeGazeShiftDegrees) onLargeShift();
+			previousGoal = goal;
+			head = {
+				yaw: easeToward(head.yaw, goal.yaw, listening ? easing.listeningYaw : easing.yaw, step, reducedMotion),
+				pitch: easeToward(head.pitch, goal.pitch, easing.pitch, step, reducedMotion)
+			};
+			eyes = { yaw: easeToward(eyes.yaw, goal.yaw, eyeEaseRate, step, reducedMotion), pitch: easeToward(eyes.pitch, goal.pitch, eyeEaseRate, step, reducedMotion) };
+			return { head, eyes };
+		}
+	};
+}
+
 /** The motion for one figure; `clipOf` names the clip a gesture starts with. */
 export function createFigureMotion(random: () => number, clipOf: ClipOf): FigureMotion {
 	const idle = createIdleMotion(random);
@@ -403,9 +421,7 @@ export function createFigureMotion(random: () => number, clipOf: ClipOf): Figure
 	const mouthMotion = createMouth();
 	const moodMotion = createMood();
 	const gestureMotion = createGestureMotion(clipOf);
-	let gaze: Gaze = { yaw: 0, pitch: 0 };
-	let eyeGaze: Gaze = { yaw: 0, pitch: 0 };
-	let previousGoal: Gaze = gaze;
+	const gazeMotion = createGazeMotion(idle.blinkWithGazeShift);
 	let thinkingWeight = 0;
 	let leanWeight = 0;
 	let armGiven = 0;
@@ -423,11 +439,7 @@ export function createFigureMotion(random: () => number, clipOf: ClipOf): Figure
 			const voice = mouthMotion.advance(step, facts.speaking ? mouth : null, reducedMotion);
 			const mood = moodMotion.advance(step, facts.speaking ? facts.mood : undefined, reducedMotion);
 			const moodShown = moods.some((name) => mood.weights[name] > mouthUnderMood.shownAbove);
-			const goal = gazeFor(thinking, heard, base.glance);
-			if (!reducedMotion && Math.hypot(goal.yaw - previousGoal.yaw, goal.pitch - previousGoal.pitch) > largeGazeShiftDegrees) idle.blinkWithGazeShift();
-			previousGoal = goal;
-			gaze = { yaw: ease(gaze.yaw, goal.yaw, listening ? easing.listeningYaw : easing.yaw), pitch: ease(gaze.pitch, goal.pitch, easing.pitch) };
-			eyeGaze = { yaw: ease(eyeGaze.yaw, goal.yaw, eyeEaseRate), pitch: ease(eyeGaze.pitch, goal.pitch, eyeEaseRate) };
+			const gaze = gazeMotion.advance(gazeFor(thinking, heard, base.glance), listening, step, reducedMotion);
 			const jump = jumpShare(thinking, facts.speaking);
 			const breathShare = base.breath / breathLean;
 			thinkingWeight = ease(thinkingWeight, thinking ? 1 : 0, easing.thinking);
@@ -439,8 +451,8 @@ export function createFigureMotion(random: () => number, clipOf: ClipOf): Figure
 				blink: thinking ? base.blink * thinkingLook.blinkWeight : base.blink,
 				breath: base.breath,
 				head: {
-					yaw: gaze.yaw * radiansPerDegree * (listening ? headShare.listeningYaw : headShare.yaw) + base.sway.yaw,
-					pitch: -gaze.pitch * radiansPerDegree * headShare.pitch + leanWeight * listeningLean.head + base.sway.pitch + voice.headPitch,
+					yaw: gaze.head.yaw * radiansPerDegree * (listening ? headShare.listeningYaw : headShare.yaw) + base.sway.yaw,
+					pitch: -gaze.head.pitch * radiansPerDegree * headShare.pitch + leanWeight * listeningLean.head + base.sway.pitch + voice.headPitch,
 					roll: base.sway.roll
 				},
 				posture: {
@@ -452,7 +464,7 @@ export function createFigureMotion(random: () => number, clipOf: ClipOf): Figure
 				mood: mood.weights,
 				moodTrunk: { spine: mood.chest * trunkShare.spine, chest: mood.chest * trunkShare.chest },
 				mouth: moodShown ? scaled(voice.weights, mouthUnderMood.factor) : voice.weights,
-				look: { yaw: clamp(eyeGaze.yaw * lookGain + jump * base.eyes.yaw, lookReachDegrees), pitch: clamp(eyeGaze.pitch * lookGain + jump * base.eyes.pitch, lookReachDegrees) },
+				look: { yaw: clamp(gaze.eyes.yaw * lookGain + jump * base.eyes.yaw, lookReachDegrees), pitch: clamp(gaze.eyes.pitch * lookGain + jump * base.eyes.pitch, lookReachDegrees) },
 				arms: baseArms(breathShare, thinkingWeight, armGiven, gesture === null),
 				shoulders: shoulderDeltas(breathShare, mood.shoulder * shoulderShare),
 				gesture

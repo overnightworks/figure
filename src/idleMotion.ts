@@ -66,17 +66,43 @@ export function between(random: () => number, [minimum, maximum]: Interval): num
 	return minimum + random() * (maximum - minimum);
 }
 
+/** The idle glance: targets held for a random duration, resting under reduced motion. */
+function createGlance(random: () => number) {
+	let start = between(random, glance.firstStart);
+	let end = 0;
+	let target = { yaw: 0, pitch: 0 };
+	return (clock: number, reducedMotion: boolean) => {
+		if (!reducedMotion && clock > start) {
+			target = { yaw: between(random, glance.yaw), pitch: between(random, glance.pitch) };
+			end = clock + between(random, glance.holdSeconds);
+			start = clock + between(random, glance.gapAfterStart);
+		}
+		return !reducedMotion && clock < end ? target : { yaw: 0, pitch: 0 };
+	};
+}
+
+/** The eyes' small jumps: offsets held until the next jump, resting under reduced motion. */
+function createEyeJumps(random: () => number, initialClock: number) {
+	let jumpStart = initialClock + between(random, eyeJump.gapSeconds);
+	let eyes = { yaw: 0, pitch: 0 };
+	return (clock: number, reducedMotion: boolean) => {
+		if (reducedMotion) return { yaw: 0, pitch: 0 };
+		if (clock > jumpStart) {
+			eyes = { yaw: between(random, [-eyeJumpReach.yaw, eyeJumpReach.yaw]), pitch: between(random, [-eyeJumpReach.pitch, eyeJumpReach.pitch]) };
+			jumpStart = clock + between(random, eyeJump.gapSeconds);
+		}
+		return eyes;
+	};
+}
+
 export function createIdleMotion(random: () => number): IdleMotion {
 	const clockStart = random();
 	let clock = clockStart * clockStartSpreadSeconds;
 	let blinkStart = between(random, blink.firstStart);
 	let blinkSeconds = -1;
-	let glanceStart = between(random, glance.firstStart);
-	let glanceEnd = 0;
-	let target = { yaw: 0, pitch: 0 };
+	const glanceTarget = createGlance(random);
 	let blinkEnd = clock;
-	let jumpStart = clock + between(random, eyeJump.gapSeconds);
-	let eyes = { yaw: 0, pitch: 0 };
+	const eyesNow = createEyeJumps(random, clock);
 
 	const blinkWeight = (step: number, reducedMotion: boolean): number => {
 		if (blinkSeconds < 0 && clock > blinkStart) blinkSeconds = 0;
@@ -90,25 +116,6 @@ export function createIdleMotion(random: () => number): IdleMotion {
 		return 0;
 	};
 
-	const glanceTarget = (reducedMotion: boolean) => {
-		if (!reducedMotion && clock > glanceStart) {
-			target = { yaw: between(random, glance.yaw), pitch: between(random, glance.pitch) };
-			glanceEnd = clock + between(random, glance.holdSeconds);
-			glanceStart = clock + between(random, glance.gapAfterStart);
-		}
-		const held = !reducedMotion && clock < glanceEnd;
-		return held ? target : { yaw: 0, pitch: 0 };
-	};
-
-	const eyesNow = (reducedMotion: boolean) => {
-		if (reducedMotion) return { yaw: 0, pitch: 0 };
-		if (clock > jumpStart) {
-			eyes = { yaw: between(random, [-eyeJumpReach.yaw, eyeJumpReach.yaw]), pitch: between(random, [-eyeJumpReach.pitch, eyeJumpReach.pitch]) };
-			jumpStart = clock + between(random, eyeJump.gapSeconds);
-		}
-		return eyes;
-	};
-
 	return {
 		blinkWithGazeShift() {
 			if (blinkSeconds < 0 && clock >= blinkEnd + blink.gapAfterEnd[0]) blinkStart = Math.min(blinkStart, clock);
@@ -116,7 +123,7 @@ export function createIdleMotion(random: () => number): IdleMotion {
 		advance(elapsedSeconds, reducedMotion) {
 			const step = Math.min(elapsedSeconds, longestStepSeconds);
 			clock += step;
-			const glanceNow = glanceTarget(reducedMotion);
+			const glanceNow = glanceTarget(clock, reducedMotion);
 			const moving = reducedMotion ? 0 : 1;
 			const swayAt = ({ amplitude, frequency }: { amplitude: number; frequency: number }) => moving * amplitude * Math.sin(clock * frequency);
 			return {
@@ -124,7 +131,7 @@ export function createIdleMotion(random: () => number): IdleMotion {
 				breath: moving * breathLean * Math.sin((clock * 2 * Math.PI) / breathPeriodSeconds),
 				sway: { yaw: swayAt(sway.yaw), pitch: swayAt(sway.pitch), roll: swayAt(sway.roll) },
 				glance: glanceNow,
-				eyes: eyesNow(reducedMotion)
+				eyes: eyesNow(clock, reducedMotion)
 			};
 		}
 	};

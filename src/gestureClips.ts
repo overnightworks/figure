@@ -1,11 +1,17 @@
 import type { FigureGesture } from './gestures.js';
-import type { Turn } from './figureMotion.js';
 
 /**
  * The gestures as authored keyframes, with no three and no DOM: per bone a list of keys, and the clip's fades. The bones a clip owns
  * and the lag of each are one table here, for the figure's own clips and a persona's alike. The layer in `gestureLayer.ts` samples the
  * clips over the base pose; `figureMotion.ts` owns the clock they are read at.
  */
+
+/** A rotation in radians about the three axes. */
+export interface Turn {
+	readonly yaw: number;
+	readonly pitch: number;
+	readonly roll: number;
+}
 
 /** The turn a bone is keyed to at a time of the clip, in radians, as the base pose writes a bone's turn. */
 export interface TurnKey {

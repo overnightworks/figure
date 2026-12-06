@@ -3,12 +3,14 @@ import { buildGlb, buildPng } from '../tests/glbBuilder.js';
 import { vrmParts } from '../tests/figureFixtures.js';
 import { loadFigure } from './figureLoader.js';
 
+type VrmChange = Parameters<typeof vrmParts>[1];
+
 describe('loadFigure in a browser', () => {
-	it.each([
+	it.each<{ name: string; images?: readonly Uint8Array[]; mutate: VrmChange }>([
 		{
 			name: 'geometry sits in a second buffer',
 			images: undefined,
-			mutate: (json: any) => {
+			mutate: (json) => {
 				json.buffers.push({ byteLength: json.buffers[0].byteLength });
 				json.bufferViews.at(-1).buffer = 1;
 			}
@@ -16,7 +18,7 @@ describe('loadFigure in a browser', () => {
 		{
 			name: 'image names a URL outside its bytes',
 			images: [buildPng(4, 2)],
-			mutate: (json: any) => {
+			mutate: (json) => {
 				delete json.images[0].bufferView;
 				json.images[0].uri = 'elsewhere.png';
 			}

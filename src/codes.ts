@@ -1,4 +1,4 @@
-/** Every refusal of the check is one key of this record; later rules add theirs here. */
+/** Every refusal of the check is one key of this record. */
 export const refusalDescriptions = {
 	not_glb: 'the file is not a GLB container',
 	too_large: 'the file is over the profile’s file budget',
