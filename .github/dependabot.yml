@@ -2,10 +2,19 @@ version: 2
 updates:
   - package-ecosystem: github-actions
     directory: /
+    # why: Dependabot's daily skips weekends; a quality release reaches figure as
+    # one grouped pull request within a day, ahead of pin-lag.
     schedule:
-      interval: daily
+      interval: cron
+      cronjob: "0 5 * * *"
     cooldown:
       default-days: 7
+      exclude:
+        - "overnightworks/quality*"
+    groups:
+      quality:
+        patterns:
+          - "overnightworks/quality*"
   - package-ecosystem: npm
     directory: /
     schedule:
