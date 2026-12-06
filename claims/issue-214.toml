@@ -1,0 +1,8 @@
+claim_id = "098111a7062e4f008fd2d7142f80ac1f"
+agent = "antigravity-e7a98c23"
+role = "builder"
+base = "9a8dc2c73a4026e33854b17211e75779971fc4cb"
+branch = "antigravity-e7a98c23/issue-214-gold-standard-cleanup"
+scope = [".github/workflows/release.yml", "quality/baseline.toml", "quality/config.toml", "src/budgetRules.test.ts", "src/cli.test.ts", "src/cli.ts", "src/clipKeyRules.ts", "src/codes.ts", "src/figureFrame.ts", "src/figureLoader.browser.test.ts", "src/figureMotion.ts", "src/gestureClips.ts", "src/idleMotion.ts", "src/profile.ts", "tests/e2e/build-consumer.ts", "tests/figureFixtures.ts"]
+opened_commit = "62ffbd2d6fd76b9819e39b5c7a902f723a39d588"
+whole_reason = "One cohesive Gold-Standard cleanup slice clearing figure's remaining active debt, stale loosenings, type cycle, and redundant CLI test re-runs together."
