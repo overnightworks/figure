@@ -76,6 +76,75 @@ export interface FigureStage {
 	draw(pose: FigurePose, elapsedSeconds: number, glides: boolean): void;
 }
 
+/** The normalized humanoid bones `draw` poses each frame, and which optional posture bones the model has. */
+interface StageBones {
+	readonly spine: Object3D;
+	readonly head: Object3D;
+	readonly neck: Object3D | null;
+	readonly chest: Object3D | null;
+	readonly posture: { readonly neck: boolean; readonly chest: boolean };
+	readonly leftShoulder: Object3D | null;
+	readonly rightShoulder: Object3D | null;
+	readonly leftUpperArm: Object3D;
+	readonly rightUpperArm: Object3D;
+	readonly rightLowerArm: Object3D;
+	readonly rightHand: Object3D;
+	readonly restedTrunk: readonly (Object3D | null)[];
+	readonly armBones: ReadonlySet<Object3D>;
+}
+
+function collectStageBones(vrm: VRM): StageBones {
+	const bone = (name: Parameters<VRM['humanoid']['getNormalizedBoneNode']>[0]) => vrm.humanoid.getNormalizedBoneNode(name);
+	const spine = bone('spine')!;
+	const head = bone('head')!;
+	const neck = bone('neck');
+	const chest = bone('chest');
+	const leftShoulder = bone('leftShoulder');
+	const rightShoulder = bone('rightShoulder');
+	const leftUpperArm = bone('leftUpperArm')!;
+	const rightUpperArm = bone('rightUpperArm')!;
+	const rightLowerArm = bone('rightLowerArm')!;
+	const rightHand = bone('rightHand')!;
+	return {
+		spine,
+		head,
+		neck,
+		chest,
+		posture: { neck: neck !== null, chest: chest !== null },
+		leftShoulder,
+		rightShoulder,
+		leftUpperArm,
+		rightUpperArm,
+		rightLowerArm,
+		rightHand,
+		restedTrunk: [spine, chest, leftShoulder, rightShoulder],
+		armBones: new Set<Object3D>([leftUpperArm, rightUpperArm, rightLowerArm, rightHand])
+	};
+}
+
+function applyPose(vrm: VRM, stageBones: StageBones, gestures: GestureLayer, pose: FigurePose): void {
+	setTurn(stageBones.leftUpperArm, pose.arms.leftUpperArm);
+	setTurn(stageBones.rightUpperArm, pose.arms.rightUpperArm);
+	setTurn(stageBones.rightLowerArm, pose.arms.rightLowerArm);
+	restBone(stageBones.rightHand);
+	// The layer turns a bone from the turn it holds, so each bone it may turn starts from the base pose, the trunk's deltas coming after it.
+	stageBones.restedTrunk.forEach(restBone);
+	for (const bone of gestures.nodes) if (!stageBones.armBones.has(bone)) restBone(bone);
+	if (pose.gesture !== null) gestures.apply(pose.gesture);
+	const spread = spreadPosture(pose.posture, stageBones.posture);
+	addTurn(stageBones.spine, { pitch: pose.breath + pose.trunkLean + pose.moodTrunk.spine, yaw: 0, roll: 0 });
+	addTurn(stageBones.chest, { pitch: spread.chest.pitch + pose.trunkLean + pose.moodTrunk.chest, yaw: spread.chest.yaw, roll: spread.chest.roll });
+	addTurn(stageBones.leftShoulder, pose.shoulders.left);
+	addTurn(stageBones.rightShoulder, pose.shoulders.right);
+	setTurn(stageBones.head, { pitch: pose.head.pitch + spread.head.pitch, yaw: pose.head.yaw + spread.head.yaw, roll: pose.head.roll + spread.head.roll });
+	if (stageBones.neck) setTurn(stageBones.neck, spread.neck);
+	vrm.expressionManager!.setValue('blink', pose.blink);
+	for (const [shape, weight] of Object.entries(pose.mouth)) vrm.expressionManager!.setValue(shape, weight);
+	for (const mood of Object.values(figureMood)) vrm.expressionManager!.setValue(mood, pose.mood[mood]);
+	vrm.lookAt!.yaw = pose.look.yaw;
+	vrm.lookAt!.pitch = pose.look.pitch;
+}
+
 /** The stage for `vrm` at rest, on the renderer's canvas, first drawn in `framing`: the camera frames the eyes where they are now, so the figure moves in front of it. */
 export function createFigureStage(renderer: WebGLRenderer, canvas: HTMLCanvasElement, vrm: VRM, framing: FigureFraming): FigureStage {
 	vrm.scene.traverse((node) => {
@@ -86,20 +155,8 @@ export function createFigureStage(renderer: WebGLRenderer, canvas: HTMLCanvasEle
 	const footHeight = Math.min(...(['leftFoot', 'rightFoot'] as const).map((name) => vrm.humanoid.getNormalizedBoneNode(name)!.getWorldPosition(new Vector3()).y));
 	const eyesAboveFeet = eyes.y - footHeight;
 	const scene = lightedScene(vrm);
-	const spine = vrm.humanoid.getNormalizedBoneNode('spine')!;
-	const head = vrm.humanoid.getNormalizedBoneNode('head')!;
-	const neck = vrm.humanoid.getNormalizedBoneNode('neck');
-	const chest = vrm.humanoid.getNormalizedBoneNode('chest');
-	const bones = { neck: neck !== null, chest: chest !== null };
-	const leftShoulder = vrm.humanoid.getNormalizedBoneNode('leftShoulder');
-	const rightShoulder = vrm.humanoid.getNormalizedBoneNode('rightShoulder');
-	const leftUpperArm = vrm.humanoid.getNormalizedBoneNode('leftUpperArm')!;
-	const rightUpperArm = vrm.humanoid.getNormalizedBoneNode('rightUpperArm')!;
-	const rightLowerArm = vrm.humanoid.getNormalizedBoneNode('rightLowerArm')!;
-	const rightHand = vrm.humanoid.getNormalizedBoneNode('rightHand')!;
+	const stageBones = collectStageBones(vrm);
 	const gestures = createGestureLayer(vrm.humanoid);
-	const restedTrunk = [spine, chest, leftShoulder, rightShoulder];
-	const armBones = new Set<Object3D>([leftUpperArm, rightUpperArm, rightLowerArm, rightHand]);
 	renderer.setClearColor(0, 0);
 	let drawn: DrawingSize | undefined;
 	// The camera looks straight down the z axis at the plane of the eyes, so it needs no turn.
@@ -133,26 +190,7 @@ export function createFigureStage(renderer: WebGLRenderer, canvas: HTMLCanvasEle
 			shown = glides ? easeExtents(shown, target, elapsedSeconds) : target;
 			const { heightFromEyes, distance } = placeCamera(shown, view.aspect);
 			view.position.set(eyes.x, eyes.y + heightFromEyes, eyes.z + distance);
-			setTurn(leftUpperArm, pose.arms.leftUpperArm);
-			setTurn(rightUpperArm, pose.arms.rightUpperArm);
-			setTurn(rightLowerArm, pose.arms.rightLowerArm);
-			restBone(rightHand);
-			// The layer turns a bone from the turn it holds, so each bone it may turn starts from the base pose, the trunk's deltas coming after it.
-			restedTrunk.forEach(restBone);
-			for (const bone of gestures.nodes) if (!armBones.has(bone)) restBone(bone);
-			if (pose.gesture !== null) gestures.apply(pose.gesture);
-			const spread = spreadPosture(pose.posture, bones);
-			addTurn(spine, { pitch: pose.breath + pose.trunkLean + pose.moodTrunk.spine, yaw: 0, roll: 0 });
-			addTurn(chest, { pitch: spread.chest.pitch + pose.trunkLean + pose.moodTrunk.chest, yaw: spread.chest.yaw, roll: spread.chest.roll });
-			addTurn(leftShoulder, pose.shoulders.left);
-			addTurn(rightShoulder, pose.shoulders.right);
-			setTurn(head, { pitch: pose.head.pitch + spread.head.pitch, yaw: pose.head.yaw + spread.head.yaw, roll: pose.head.roll + spread.head.roll });
-			if (neck) setTurn(neck, spread.neck);
-			vrm.expressionManager!.setValue('blink', pose.blink);
-			for (const [shape, weight] of Object.entries(pose.mouth)) vrm.expressionManager!.setValue(shape, weight);
-			for (const mood of Object.values(figureMood)) vrm.expressionManager!.setValue(mood, pose.mood[mood]);
-			vrm.lookAt!.yaw = pose.look.yaw;
-			vrm.lookAt!.pitch = pose.look.pitch;
+			applyPose(vrm, stageBones, gestures, pose);
 			if (!posed) {
 				startSpringBonesAtPose(vrm);
 				posed = true;

@@ -19,7 +19,7 @@ const requiredHumanBones = [
 	'rightHand'
 ] as const;
 
-/** The values the rules read; the rules of later slices add theirs here. */
+/** The values the figure rules read. */
 export const figureProfile = {
 	allowedExtensions: [
 		'VRMC_vrm',

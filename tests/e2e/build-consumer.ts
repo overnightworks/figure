@@ -38,7 +38,7 @@ export async function buildConsumer(): Promise<BuiltConsumer> {
 		mkdirSync(packDirectory);
 		cpSync(consumerSource, consumerDirectory, { recursive: true });
 		const tarball = packTarball(packDirectory);
-		execFileSync('npm', ['install', '--no-audit', '--no-fund', tarball], {
+		execFileSync('npm', ['install', '--ignore-scripts', '--no-audit', '--no-fund', tarball], {
 			cwd: consumerDirectory,
 			stdio: 'pipe'
 		});
