@@ -1,7 +1,0 @@
-claim_id = "7d8e09711ca44990bab4b5790825c076"
-agent = "Claude 602bc983-c711-41cc-ac18-b4282fededc5"
-role = "builder"
-base = "83acab11fcb4e70e1973b7647190ac70c7a44393"
-branch = "claude/issue-211-dependabot-moves-quality-pins-every-day"
-scope = [".github/dependabot.yml"]
-opened_commit = "7d197a727553ab56d264c77e023c9864ed5bc90d"
