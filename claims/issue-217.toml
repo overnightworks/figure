@@ -1,7 +1,0 @@
-claim_id = "ba0ea80c94c544c888268385852c22e4"
-agent = "Claude 4f489e29-125b-41c0-8ed8-d7c7d122ebad"
-role = "builder"
-base = "fe17dcbdd999fd6c72129ca651de92371eec0dc5"
-branch = "claude/issue-217-release-0-11-1-carries-the-frame-clock-f"
-scope = ["README.md", "package.json"]
-opened_commit = "ddf0c4b3b8281111bda5f739ba5beafa3ca4e795"
