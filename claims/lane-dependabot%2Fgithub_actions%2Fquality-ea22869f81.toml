@@ -1,0 +1,7 @@
+claim_id = "8532862f9e5a4cb2ba3c1b53d54733b0"
+agent = "antigravity-e7a98c23"
+role = "builder"
+base = "3705200fb19c67e6fd9c6a087cba0ebe0ffd7e8d"
+branch = "dependabot/github_actions/quality-ea22869f81"
+scope = [".github/workflows/ci.yml", ".github/workflows/code-scanning.yml", ".github/workflows/release.yml"]
+opened_commit = "d9362d8bd57b9144f143b1dea74fe9b78ff2f5d1"
