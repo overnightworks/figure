@@ -250,7 +250,7 @@ test.describe('the demo stage under the script policy', () => {
 			const figure = page.locator('canvas').nth(index);
 			const box = (await figure.boundingBox())!;
 			expect(box.x + box.width / 2).toBeCloseTo(1600 / 2, 0);
-			// The head turns over a few frames after the choice, and the 1280 px drawing runs slower than the frame-time guard allows on a machine without a GPU: the guard then ends the loop, so a drawing that ended slow is mounted again, which draws it with the speaker it is told. The offset is read again until the head has turned the chosen way and two readings agree to a pixel.
+			// The head turns over a few frames after the choice, and the 1280 px drawing runs slower than the frame-time guard allows on a machine without a GPU: the guard then ends the loop, so a drawing that ended slow is mounted again, which draws it with the speaker it is told. The offset is read again until the head has turned the chosen way and two readings agree exactly: the sleeves' spring bones keep swinging for a while after the turn, under the reduced motion that rests the figure's own motion, so readings that agree to a pixel still drift by part of one.
 			const headLookingAt = async (choice: string, turned: (offset: number) => boolean) => {
 				await page.getByLabel(choice, { exact: true }).check();
 				let offset = Number.NaN;
@@ -261,7 +261,7 @@ test.describe('the demo stage under the script policy', () => {
 							await untilFramesHaveRunFor(page, framesBetweenReadingsMilliseconds);
 							const earlier = offset;
 							offset = await headOffset(page, await figure.screenshot());
-							return turned(offset) && Math.abs(offset - earlier) < 1;
+							return turned(offset) && offset === earlier;
 						},
 						{ timeout: drawingTimeout, intervals: [0] }
 					)
