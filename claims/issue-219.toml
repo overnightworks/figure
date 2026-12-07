@@ -1,7 +1,0 @@
-claim_id = "0f77978e67ab42a8881083af16417108"
-agent = "Claude 4f489e29-125b-41c0-8ed8-d7c7d122ebad"
-role = "builder"
-base = "d111a315d4252062e30b752ec48ae4d61f8c4a9e"
-branch = "claude/issue-219-the-mirrored-turn-stage-test-reads-the-h"
-scope = ["tests/e2e/stage.spec.ts", "tests/stage/main.ts"]
-opened_commit = "24bffe16ee891a69180036c0f772561e511741ce"
