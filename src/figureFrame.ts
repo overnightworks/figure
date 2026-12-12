@@ -4,7 +4,8 @@ import { figureMood } from './expressions.js';
 import { easeExtents, extentsOf, fieldOfViewDegrees, placeCamera, type Extents } from './framingCamera.js';
 import type { FigureFraming } from './framings.js';
 import { createGestureLayer, quaternionOfTurn, setTurn, type GestureLayer } from './gestureLayer.js';
-import { spreadPosture, type FigurePose, type Turn } from './figureMotion.js';
+import type { Turn } from './gestureClips.js';
+import { spreadPosture, type FigurePose } from './figureMotion.js';
 
 /** The picture's camera planes in metres: the field of view is the framing camera's. */
 const camera = { near: 0.05, far: 20 };

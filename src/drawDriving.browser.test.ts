@@ -2,7 +2,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { cdp } from 'vitest/browser';
 import { buildConformantVrm, buildVrmGlbWithImages } from '../tests/figureFixtures.js';
 import { buildFigureTexturePng } from '../tests/glbBuilder.js';
-import { centreOf, coversSomething, emulateReducedMotion, mouthDepthBelowNose, readPixels, spotsOf, type FaceFeature, type Spot, nextFrame, requestFrameOwn, featuresOfStep, useFakeFrameClock, steppedFrameMilliseconds, type FrameClock } from '../tests/browserCanvas.js';
+import { armTop, centreOf, coversSomething, raisedPixels, removeSpeakers, speakerAt, trackSpeaker, emulateReducedMotion, mouthDepthBelowNose, readPixels, spotsOf, type FaceFeature, type Spot, nextFrame, requestFrameOwn, featuresOfStep, useFakeFrameClock, steppedFrameMilliseconds, type FrameClock } from '../tests/browserCanvas.js';
 import { appendWatchCanvas, handedFrameTimes, type Picture } from '../tests/figureWatch.js';
 import { seededRandom } from '../tests/figureMotionWatch.js';
 import { mount, type FigureHandle } from './draw.js';
@@ -16,10 +16,9 @@ const backPixels = 4;
 const glanceHoldMilliseconds = 3000;
 /** A lowered arm hangs from its shoulder, so its pixels run this far down at 200 px wide; a T-pose arm is only as thick as its bone, about 30 px. */
 const armHangPixels = 60;
-/** A hand at the chin lifts the arms' top pixel this far at a canvas 200 wide, and the arm then reaches no further than this far below the mouth's lowest row. */
-const raisedPixels = 20;
+/** The arm of a hand at the chin reaches no further than this far below the mouth's lowest row, in pixels at a canvas 200 wide. */
 const chinReachPixels = 25;
-/** The raised hand's top rows lie beside the face: on one side of the nose's column and no further from it than this many spans between the outer edges of the eyes. */
+/** A hand at the chin lies beside the face: its top rows are on one side of the nose's column and no further from it than this many spans between the outer edges of the eyes; a wave reaches out wider, so its bound is looser. */
 const besideFaceEyeSpans = 1.5;
 /** The frames after which a spring-bone sleeve has settled into its rest shape. */
 const settlingFrames = 60;
@@ -41,7 +40,6 @@ const stepsPerRead = 6;
 describe('a figure driven by the host', () => {
 	const canvases: HTMLCanvasElement[] = [];
 	const handles: FigureHandle[] = [];
-	const speakers: HTMLElement[] = [];
 	const iframes: HTMLIFrameElement[] = [];
 	/** What each watched canvas held when the figure drew it for the first `earlyFrames` times. */
 	const shownEarly = new Map<HTMLCanvasElement, Picture[]>();
@@ -74,7 +72,7 @@ describe('a figure driven by the host', () => {
 		handles.splice(0).forEach((handle) => handle.dispose());
 		window.requestAnimationFrame = requestFrameOwn;
 		canvases.splice(0).forEach((canvas) => canvas.remove());
-		speakers.splice(0).forEach((speaker) => speaker.remove());
+		removeSpeakers();
 		iframes.splice(0).forEach((frame) => frame.remove());
 		await cdp().send('Emulation.setEmulatedMedia', { features: [] });
 	});
@@ -191,7 +189,6 @@ describe('a figure driven by the host', () => {
 		const thinking = await featuresAfter(canvas, frames + 2);
 		const nose = centreOf(thinking.nose);
 		const mouthBottom = nose.y + mouthDepth;
-		const armTop = (features: Record<FaceFeature, Spot[]>) => Math.min(...features.arm.map((spot) => spot.y));
 		const eyeSpan = Math.max(...thinking.eye.map((spot) => spot.x)) - Math.min(...thinking.eye.map((spot) => spot.x));
 		const handTop = thinking.arm.filter((spot) => spot.y <= armTop(thinking) + mouthDepth);
 
@@ -288,15 +285,6 @@ describe('a figure driven by the host', () => {
 		expect(thinking.x).toBeLessThan(resting.x - turnedPixels.side);
 	});
 
-	/** Puts a small element of the page at `x` and `y` CSS pixels from the viewport's top left, in the page's body or detached when `attach` is false. */
-	function speakerAt(x: number, y: number, attach = true): HTMLElement {
-		const speaker = document.createElement('div');
-		speaker.style.cssText = `position: fixed; left: ${x}px; top: ${y}px; width: 20px; height: 20px`;
-		if (attach) document.body.append(speaker);
-		speakers.push(speaker);
-		return speaker;
-	}
-
 	/** Far enough to either side of the canvas that the gaze is at its full reach. */
 	const farLeft = -5000;
 	const farRight = 5000;
@@ -363,7 +351,7 @@ describe('a figure driven by the host', () => {
 		const foreign = document.implementation.createHTMLDocument('another').createElement('div');
 		foreign.style.cssText = `position: fixed; left: ${farRight}px; top: ${level}px; width: 20px; height: 20px`;
 		foreign.ownerDocument.body.append(foreign);
-		speakers.push(foreign);
+		trackSpeaker(foreign);
 
 		handle.listen(detached);
 		expect(await noseNow(canvas)).toEqual(resting);
@@ -389,7 +377,7 @@ describe('a figure driven by the host', () => {
 			const ancestor = document.createElement('section');
 			document.body.append(ancestor);
 			ancestor.append(speaker);
-			speakers.push(ancestor);
+			trackSpeaker(ancestor);
 			return { speaker, hide: () => { ancestor.style.display = 'none'; }, show: () => { ancestor.style.display = ''; } };
 		}]
 	] as const;
@@ -517,7 +505,7 @@ describe('a figure driven by the host', () => {
 		const foreign = frame.contentDocument!.createElement('div');
 		foreign.style.cssText = `position: fixed; left: ${farLeft}px; top: ${level}px; width: 20px; height: 20px`;
 		frame.contentDocument!.body.append(foreign);
-		speakers.push(foreign);
+		trackSpeaker(foreign);
 
 		expect(foreign).not.toBeInstanceOf(Element);
 		handle.listen(foreign);
