@@ -60,8 +60,8 @@ export function blinkStartsOf(poses: FigurePose[]): number[] {
 	return poses.flatMap((pose, frame) => (pose.blink > 0 && (frame === 0 || poses[frame - 1]!.blink === 0) ? [frame] : []));
 }
 
-/** The idle life of the seed's figure, frame by frame, which a figure that is not listening lives the same way. */
-export function idleLife(frames: number) {
-	const idleMotion = createIdleMotion(seededRandom(seed));
+/** The idle life of the figure of `seed` (the shared seed unless one is given), frame by frame, which a figure that is not listening lives the same way. */
+export function idleLife(frames: number, from = seed) {
+	const idleMotion = createIdleMotion(seededRandom(from));
 	return Array.from({ length: frames }, () => idleMotion.advance(frameSeconds, false));
 }

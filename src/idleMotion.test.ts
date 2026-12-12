@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { createIdleMotion, eyeJumpReach, type IdlePose } from './idleMotion.js';
-import { frameSeconds, seededRandom } from '../tests/figureMotionWatch.js';
+import { frameSeconds, idleLife, seed as sharedSeed, seededRandom } from '../tests/figureMotionWatch.js';
 
 
 const longRunSeconds = 1000;
@@ -150,7 +150,7 @@ describe('the idle motion', () => {
 		});
 
 		it('breathes and sways, so the pose varies over time', () => {
-			const poses = watch(seed, 60);
+			const poses = idleLife(Math.round(60 / frameSeconds), seed);
 			const range = (values: number[]) => Math.max(...values) - Math.min(...values);
 
 			expect(range(poses.map((pose) => pose.breath))).toBeGreaterThan(0.04);
@@ -173,8 +173,8 @@ describe('the idle motion', () => {
 	});
 
 	it('counts a step longer than a tenth of a second as a tenth, so a page that was hidden does not jump', () => {
-		const rested = createIdleMotion(seededRandom(7));
-		const returned = createIdleMotion(seededRandom(7));
+		const rested = createIdleMotion(seededRandom(sharedSeed));
+		const returned = createIdleMotion(seededRandom(sharedSeed));
 
 		expect(returned.advance(30, false)).toEqual(rested.advance(0.1, false));
 	});

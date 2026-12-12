@@ -18,7 +18,7 @@ const glanceHoldMilliseconds = 3000;
 const armHangPixels = 60;
 /** The arm of a hand at the chin reaches no further than this far below the mouth's lowest row, in pixels at a canvas 200 wide. */
 const chinReachPixels = 25;
-/** A hand at the chin lies beside the face: its top rows are on one side of the nose's column and no further from it than this many spans between the outer edges of the eyes. */
+/** A hand at the chin lies beside the face: its top rows are on one side of the nose's column and no further from it than this many spans between the outer edges of the eyes; a wave reaches out wider, so its bound is looser. */
 const besideFaceEyeSpans = 1.5;
 /** The frames after which a spring-bone sleeve has settled into its rest shape. */
 const settlingFrames = 60;
