@@ -1,9 +1,8 @@
 import { describe, expect, it } from 'vitest';
 import { createIdleMotion, eyeJumpReach, type IdlePose } from './idleMotion.js';
-import { seededRandom } from '../tests/figureMotionWatch.js';
+import { frameSeconds, seededRandom } from '../tests/figureMotionWatch.js';
 
 
-const frameSeconds = 0.01;
 const longRunSeconds = 1000;
 
 /** The poses of a figure watched for `seconds`, one every 10 ms; the page asks for reduced motion in the frames `reducedFrom` selects, and the gaze shifts far before the frames `shiftsAt` selects. */

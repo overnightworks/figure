@@ -1,6 +1,6 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { cdp, userEvent } from 'vitest/browser';
-import { centreOf, emulateReducedMotion, faceDifference, nextFrame, restorePageVisibility, setPageVisibility } from '../tests/browserCanvas.js';
+import { centreOf, emulateReducedMotion, faceDifference, nextFrame, removeSpeakers, restorePageVisibility, setPageVisibility, speakerAt } from '../tests/browserCanvas.js';
 import { vrmParts } from '../tests/figureFixtures.js';
 import { buildGlb } from '../tests/glbBuilder.js';
 import { startFigureWatch, type FigureWatch } from '../tests/figureWatch.js';
@@ -29,7 +29,6 @@ describe('a figure whose agent speaks', () => {
 	const { stepFrames, mouthNow, pictureNow, waitForMouth, restingMouth } = mouthReader(() => watch);
 	const contexts: AudioContext[] = [];
 	const voices: SyntheticVoice[] = [];
-	const speakers: HTMLElement[] = [];
 
 	beforeEach(async () => {
 		watch = startFigureWatch();
@@ -40,7 +39,7 @@ describe('a figure whose agent speaks', () => {
 		watch.end();
 		restorePageVisibility();
 		voices.splice(0).forEach((voice) => voice.stop());
-		speakers.splice(0).forEach((speaker) => speaker.remove());
+		removeSpeakers();
 		await Promise.all(contexts.splice(0).map((context) => (context.state === 'closed' ? undefined : context.close())));
 		await cdp().send('Emulation.setEmulatedMedia', { features: [] });
 	});
@@ -86,15 +85,6 @@ describe('a figure whose agent speaks', () => {
 			const shift = Math.abs(resting.nose.y - picture.nose.y);
 			expect(Math.abs(picture.rows - resting.rows)).toBeLessThan(flattenedRows + rowsPerShiftedPixel * shift);
 		}
-	}
-
-	/** Puts a small element of the page at `x` and `y` CSS pixels from the viewport's top left. */
-	function speakerAt(x: number, y: number): HTMLElement {
-		const speaker = document.createElement('div');
-		speaker.style.cssText = `position: fixed; left: ${x}px; top: ${y}px; width: 20px; height: 20px`;
-		document.body.append(speaker);
-		speakers.push(speaker);
-		return speaker;
 	}
 
 	/** A figure mounted with a running context and the analysers it makes; with `stepped` its frames are the 60 Hz steps the readings take, from before the mount. */

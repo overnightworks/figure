@@ -4,6 +4,7 @@
 export const componentType = {
 	unsignedByte: 5121,
 	unsignedShort: 5123,
+	unsignedInt: 5125,
 	float: 5126
 } as const;
 
