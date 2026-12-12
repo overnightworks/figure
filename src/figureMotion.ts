@@ -5,7 +5,6 @@ import { breathLean, between, createIdleMotion, longestStepSeconds } from './idl
 import type { MouthGoal } from './soundMouth.js';
 import { silence, type VowelWeights } from './vowelWeights.js';
 
-
 /**
  * The figure's motion as a function of the facts the host reports, the time and a source of chance, with no three and no DOM: it
  * owns the order of the states and the blending between them. The states, strongest first, are speaking, thinking, listening and idle;
