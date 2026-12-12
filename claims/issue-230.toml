@@ -1,8 +1,0 @@
-claim_id = "c2806fbbd5234939a0867e22a0825c0e"
-agent = "Claude 5968e348-5e8e-44fc-a353-70d6e57d174c"
-role = "builder"
-base = "765941f995226ae5028415a9712993791fde8fe6"
-branch = "claude/issue-230-one-glb-parse-owner-handle-verbs-once"
-scope = ["docs/ARCHITECTURE.md", "src/clipLoader.ts", "src/figureLoader.ts", "src/figureMount.ts", "src/mountOptions.ts"]
-opened_commit = "0242e43359218f5ba3bea37b43479d8ae705f0d8"
-whole_reason = "The finding spans four source modules and the architecture document, each named in the body's scope."
