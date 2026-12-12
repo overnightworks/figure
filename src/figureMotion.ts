@@ -111,11 +111,11 @@ export interface FigureMotion {
 type Gaze = { readonly yaw: number; readonly pitch: number };
 
 /** The gaze while thinking, in degrees: up and to the figure's side. */
-const thinkingGaze: Gaze = { yaw: -18, pitch: 13 };
+export const thinkingGaze: Gaze = { yaw: -18, pitch: 13 };
 /** The gaze at the edge of the half viewport, in degrees: the speaker's offset reaches it at a share of 1 and no further. */
-const speakerGazeReach: Gaze = { yaw: 40, pitch: 18 };
+export const speakerGazeReach: Gaze = { yaw: 40, pitch: 18 };
 /** The head's extra turn at the full thinking look, in radians, and the blink's weight then, as a share of its idle weight. */
-const thinkingLook = { posture: { yaw: -0.2, pitch: -0.1, roll: 0.16 }, blinkWeight: 0.8 };
+export const thinkingLook = { posture: { yaw: -0.2, pitch: -0.1, roll: 0.16 }, blinkWeight: 0.8 };
 /** The lean at its full weight, in radians: the head's pitch, and the spine's and the chest's each. */
 export const listeningLean = { head: 0.04, trunk: 0.02 };
 /** The look-at's ease, per second: it covers nine tenths of a new goal in about 60 ms, while the head's slowest ease covers a third. */
@@ -132,7 +132,7 @@ const mouthShapes = Object.values(mouthShape);
 const moods = Object.values(figureMood);
 /** The weight each mood eases toward while the sentence has it, and the factor the mouth's weights take while any mood's weight is above `shownAbove`. */
 const moodPeak: Readonly<Record<FigureMood, number>> = { happy: 0.9, angry: 0.85, sad: 0.9, relaxed: 0.9, surprised: 0.95 };
-const mouthUnderMood = { factor: 0.72, shownAbove: 0.05 };
+export const mouthUnderMood = { factor: 0.72, shownAbove: 0.05 };
 /** What a mood at its peak adds, in radians: to the head's pitch and roll, to the chest's pitch (0.4 on the spine, 0.6 on the chest) and, half of it and mirrored, to the shoulders' roll. */
 const moodLean: Readonly<Record<FigureMood, { head: number; roll: number; chest: number; shoulder: number }>> = {
 	happy: { head: -0.05, roll: 0.04, chest: -0.02, shoulder: 0.03 },
@@ -150,7 +150,7 @@ export const headShare = { yaw: 0.5, listeningYaw: 0.75, pitch: 0.55 };
 export const lookGain = 2.4;
 export const lookReachDegrees = 90;
 /** The listening nod: a half sine of `durationSeconds` to a forward pitch of `peakRadians`, and the seconds from one nod's start to the next's, drawn from `gapSeconds`. */
-const nod = { durationSeconds: 0.9, peakRadians: 0.09, gapSeconds: [2.5, 5] as const };
+export const nod = { durationSeconds: 0.9, peakRadians: 0.09, gapSeconds: [2.5, 5] as const };
 
 const radiansPerDegree = Math.PI / 180;
 
@@ -158,7 +158,7 @@ const radiansPerDegree = Math.PI / 180;
  * The arms at rest, each upper arm is turned down 1.38 rad about its forward axis, the left one negative
  * because its bone runs along +X; the shoulders rise by 0.012 rad at the top of a breath, the left upper arm swings 0.01 rad about x.
  */
-const restingArm = { upperArmRoll: 1.38, shoulderRise: 0.012, upperArmSwing: 0.01 };
+export const restingArm = { upperArmRoll: 1.38, shoulderRise: 0.012, upperArmSwing: 0.01 };
 const restTurn: Turn = { yaw: 0, pitch: 0, roll: 0 };
 /** The right arm at the full thinking look, the hand at the chin: the angles of the fully raised arm; the arm blends from rest to it in these angles. */
 const chinArm = { upperArm: { pitch: -0.6, yaw: 0.5, roll: 0.6 }, lowerArm: { pitch: 0, yaw: 2.4, roll: 0 } };
@@ -200,7 +200,7 @@ function shoulderDeltas(breathShare: number, moodShoulder: number): Shoulders {
 }
 
 /** The shares of a posture turn the neck takes, and the chest takes of its yaw; the head takes the rest. */
-const turnShare = { neck: 0.4, chestYaw: 0.15 };
+export const turnShare = { neck: 0.4, chestYaw: 0.15 };
 
 /** Which of the bones that share a posture turn the model has. */
 export interface PostureBones {
