@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { headShare, listeningLean, lookGain, easing, type FigurePose, type SpeakerOffset } from './figureMotion.js';
 import { eyeJumpReach } from './idleMotion.js';
-import { atSecond, blinkStartsOf, frameSeconds, idle, idleLife, lookAtTurn, speaking, speakerLeft, speakerHalfwayGaze, speakerLeftLookYaw, thinking, thinkingHead, thinkingLook, watch } from '../tests/figureMotionWatch.js';
+import { atSecond, blinkStartsOf, frameSeconds, idle, idleLife, lookAtTurn, speaking, speakerLeft, speakerHalfwayGaze, speakerLeftLookYaw, thinking, thinkingHead, thinkingLookAtTurn, watch } from '../tests/figureMotionWatch.js';
 
 describe('the figure motion\'s eyes', () => {
 	describe('leading the head', () => {
@@ -23,7 +23,7 @@ describe('the figure motion\'s eyes', () => {
 		it('has the look-at at 90 percent of the thinking look while the head\'s turn is below half of its own', () => {
 			const poses = watch(100, () => thinking);
 			const resting = watch(100, () => idle);
-			const arrived = poses.findIndex((pose) => pose.look.yaw / thinkingLook.yaw >= 0.9);
+			const arrived = poses.findIndex((pose) => pose.look.yaw / thinkingLookAtTurn.yaw >= 0.9);
 
 			expect(arrived).toBeGreaterThanOrEqual(0);
 			expect((poses[arrived]!.head.yaw - resting[arrived]!.head.yaw) / thinkingHead.yaw).toBeLessThan(0.5);
@@ -93,8 +93,8 @@ describe('the figure motion\'s eyes', () => {
 		const poses = watch(3000, () => thinking).slice(atSecond(3));
 
 		poses.forEach((pose) => {
-			expect(pose.look.yaw).toBeCloseTo(thinkingLook.yaw, 6);
-			expect(pose.look.pitch).toBeCloseTo(thinkingLook.pitch, 6);
+			expect(pose.look.yaw).toBeCloseTo(thinkingLookAtTurn.yaw, 6);
+			expect(pose.look.pitch).toBeCloseTo(thinkingLookAtTurn.pitch, 6);
 		});
 	});
 

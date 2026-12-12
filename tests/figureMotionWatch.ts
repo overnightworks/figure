@@ -31,7 +31,7 @@ export const speakerLeft: SpeakerOffset = { across: -0.5, down: 0 };
 /** Where the look-at turns, in degrees, for a gaze of `gazeDegrees`: `lookGain` times it, and no further than the look's reach either way. */
 export const lookAtTurn = (gazeDegrees: number): number => Math.max(-lookReachDegrees, Math.min(lookReachDegrees, gazeDegrees * lookGain));
 /** The picture's thinking look, in the units the pose uses: the look-at turning to the thinking gaze. */
-export const thinkingLook = { yaw: lookAtTurn(thinkingGaze.yaw), pitch: lookAtTurn(thinkingGaze.pitch) };
+export const thinkingLookAtTurn = { yaw: lookAtTurn(thinkingGaze.yaw), pitch: lookAtTurn(thinkingGaze.pitch) };
 /** The gaze, in degrees, toward a speaker half a viewport to one side and half above: half the reach in each axis, the yaw to the right and the pitch up. */
 export const speakerHalfwayGaze = { yaw: 0.5 * speakerGazeReach.yaw, pitch: 0.5 * speakerGazeReach.pitch };
 /** The look-at's yaw toward `speakerLeft`, whose gaze is the halfway yaw to the left. */
