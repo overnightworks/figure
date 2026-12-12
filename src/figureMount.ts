@@ -3,19 +3,18 @@ import { VRMUtils, type VRM } from '@pixiv/three-vrm';
 import { checkClip, checkFigure, checkRoom } from './check.js';
 import { createFigureStage, type FigureStage } from './figureFrame.js';
 import { loadFigure } from './figureLoader.js';
-import type { FigureMood } from './expressions.js';
 import { createFigureMotion, type FigureFacts, type FigureMotion, type SpeakerOffset } from './figureMotion.js';
 import { isSlow, recordFrameInterval } from './frameTimeGuard.js';
 import type { LoadedClip } from './gestureLayer.js';
 import { defaultFraming, isFigureFraming, type FigureFraming } from './framings.js';
 import { isFigureGesture, type FigureGesture } from './gestures.js';
-import type { FigureHandle, MountOptions, SpokenSounds } from './mountOptions.js';
+import type { FigureHandle, MountOptions } from './mountOptions.js';
 import { figureSignal, type FigureSignal } from './signals.js';
 import { createSoundMouth, type SoundMouth } from './soundMouth.js';
 import { createVoiceTap, type VoiceTap } from './voiceTap.js';
 
 /** What the agent speaks: the voice its mouth follows, the sounds that time the voice's mouth and the mood its face shows. */
-type Sentence = { readonly voice?: AudioNode; readonly mood?: FigureMood; readonly sounds?: SpokenSounds } | null;
+type Sentence = Parameters<FigureHandle['speak']>[0];
 
 /** The sounds of a sentence, or undefined where reading them throws: the host's own getter is judged like the value it gives. */
 function soundsOf(sentence: NonNullable<Sentence>): unknown {
@@ -42,11 +41,7 @@ export interface Loads {
 interface Outcome {
 	readonly signal: FigureSignal;
 	readonly release: () => void;
-	readonly think: (working: boolean) => void;
-	readonly listen: (speaker: Element | null) => void;
-	readonly speak: (sentence: Sentence) => void;
-	readonly gesture: (name: unknown) => void;
-	readonly frame: (name: unknown) => void;
+	readonly verbs: Verbs;
 	readonly replaceClip: (name: FigureGesture, clip: LoadedClip) => void;
 	readonly showRoom: (room: Object3D | null) => void;
 }
@@ -54,20 +49,29 @@ interface Outcome {
 /** The facts of a figure that is not drawn: nothing reads them. */
 const ignoreFacts = () => {};
 
-const endedFacts = { think: ignoreFacts, listen: ignoreFacts, speak: ignoreFacts, gesture: ignoreFacts, frame: ignoreFacts, replaceClip: ignoreFacts, showRoom: ignoreFacts };
+const endedFacts = {
+	verbs: { think: ignoreFacts, listen: ignoreFacts, speak: ignoreFacts, gesture: ignoreFacts, frame: ignoreFacts },
+	replaceClip: ignoreFacts,
+	showRoom: ignoreFacts
+};
 
 function ended(signal: FigureSignal): Outcome {
 	return { signal, release: () => {}, ...endedFacts };
 }
 
-/** A loop's stop, and the way to give it the facts it draws from. */
-interface Loop {
-	readonly stop: () => void;
+/** How the host reports its facts to the loop that draws them: the handle's verbs, which it spreads. */
+interface Verbs {
 	readonly think: (working: boolean) => void;
 	readonly listen: (speaker: Element | null) => void;
 	readonly speak: (sentence: Sentence) => void;
 	readonly gesture: (name: unknown) => void;
 	readonly frame: (name: unknown) => void;
+}
+
+/** A loop's stop, and the verbs that give it the facts it draws from. */
+interface Loop {
+	readonly stop: () => void;
+	readonly verbs: Verbs;
 }
 
 /** The browser's own rectangle read: it throws for anything that is not an element, whatever properties that value supplies, of any realm. */
@@ -155,7 +159,7 @@ function createFrameDrawer(stage: FigureStage, canvas: HTMLCanvasElement, state:
 }
 
 /** The handle's verbs over the loop's state: `listen` and `speak` are ignored once the loop has stopped; `gesture` and `frame` only set what a frame would draw, and none follows. */
-function createLoopVerbs(stage: FigureStage, state: LoopState): Omit<Loop, 'stop'> {
+function createLoopVerbs(stage: FigureStage, state: LoopState): Verbs {
 	const { motion, voiceTap, soundMouth, reducedMotion } = state;
 	return {
 		think: (working: boolean) => {
@@ -243,7 +247,7 @@ function runLoop(stage: FigureStage, canvas: HTMLCanvasElement, onEnd: (ending: 
 	document.addEventListener('visibilitychange', syncWithPage);
 	canvas.addEventListener('webglcontextlost', onContextLost);
 	viewport.observe(canvas);
-	return { stop, ...createLoopVerbs(stage, state) };
+	return { stop, verbs: createLoopVerbs(stage, state) };
 }
 
 async function start(canvas: HTMLCanvasElement, bytes: Uint8Array, framing: FigureFraming, give: (signal: FigureSignal) => void): Promise<Outcome> {
@@ -272,11 +276,7 @@ async function start(canvas: HTMLCanvasElement, bytes: Uint8Array, framing: Figu
 		return {
 			signal: figureSignal.drawn,
 			release,
-			think: loop.think,
-			listen: loop.listen,
-			speak: loop.speak,
-			gesture: loop.gesture,
-			frame: loop.frame,
+			verbs: loop.verbs,
 			replaceClip: drawn.gestures.replace,
 			showRoom: drawn.showRoom
 		};
@@ -385,7 +385,7 @@ export async function mountWithLoads(loads: Loads, canvas: HTMLCanvasElement, by
 			reportError(error);
 		}
 	};
-	const { signal, release, think, listen, speak, gesture, frame, replaceClip, showRoom } = await start(canvas, bytes, startingFraming(options), give).catch(() => ended(figureSignal.refused));
+	const { signal, release, verbs, replaceClip, showRoom } = await start(canvas, bytes, startingFraming(options), give).catch(() => ended(figureSignal.refused));
 	give(signal);
 	let disposed = false;
 	const adoptRoom = createRoomAdoption(loads.room, showRoom, () => disposed || current !== figureSignal.drawn);
@@ -402,11 +402,7 @@ export async function mountWithLoads(loads: Loads, canvas: HTMLCanvasElement, by
 			disposed = true;
 			release();
 		},
-		think,
-		listen,
-		speak,
-		gesture,
-		frame,
+		...verbs,
 		room: adoptRoom
 	};
 }

@@ -59,7 +59,7 @@ class NoFileReadsPlugin implements GLTFLoaderPlugin {
 }
 
 /** Registers the plugins that keep a file from causing a request: an image is read from its own bytes through an `<img>` element, and a buffer outside the GLB fails the load. */
-export function registerRefusingPlugins(loader: GLTFLoader, onTextureFailure: () => void): void {
+function registerRefusingPlugins(loader: GLTFLoader, onTextureFailure: () => void): void {
 	loader.register((parser) => new ImageElementTexturesPlugin(parser, onTextureFailure));
 	loader.register((parser) => new NoFileReadsPlugin(parser));
 }
