@@ -34,13 +34,12 @@ flowchart TD
     draw["draw.ts: mount, the handle"] --> figureMount["figureMount.ts: the mount's work and the loop"]
     figureMount --> check
     figureMount --> loaders["figureLoader.ts: GLB into three objects"]
-    figureMount --> roomLoader["roomLoader.ts: a room GLB into a three scene"]
     figureMount --> motion["figureMotion.ts, idleMotion.ts, gestureClips.ts: the pose, pure"]
     figureMount --> frame["figureFrame.ts, gestureLayer.ts: camera, lights, one frame"]
     frame --> framingCamera["framingCamera.ts: where the camera stands and how it eases, pure"]
     figureMount --> voice["voiceTap.ts, vowelWeights.ts, soundMouth.ts: the host's voice and sounds to mouth weights"]
     figureMount --> guard["frameTimeGuard.ts: the slow test, pure"]
-    draw --> signals["signals.ts, gestures.ts, framings.ts: closed sets"] & clipLoader["clipLoader.ts: .vrma into three objects"]
+    draw --> signals["signals.ts, gestures.ts, framings.ts: closed sets"] & clipLoader["clipLoader.ts: .vrma into three objects"] & roomLoader["roomLoader.ts: a room GLB into a three scene"]
 ```
 
 *Module groups and their imports; derived from `src/`.*
