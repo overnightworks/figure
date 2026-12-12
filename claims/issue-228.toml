@@ -1,0 +1,8 @@
+claim_id = "94604f6fe50c4491899e24c2ba8f680e"
+agent = "Claude 5968e348-5e8e-44fc-a353-70d6e57d174c"
+role = "builder"
+base = "765941f995226ae5028415a9712993791fde8fe6"
+branch = "claude/issue-228-motion-tests-read-their-owners"
+scope = ["src/figureMotion.test.ts", "src/figureMotion.ts", "src/figureMotionArms.test.ts", "src/figureMotionEyes.test.ts", "tests/figureMotionWatch.ts"]
+opened_commit = "f628bd06c404e13c6669d12a66458e2b922bb957"
+whole_reason = "The motion constants have one owner module and four test files that copy them, each named in the body's scope."
