@@ -1,36 +1,37 @@
 import { describe, expect, it } from 'vitest';
+import { restingArm } from './figureMotion.js';
 import { atSecond, idle, speaking, thinking, thinkingAndSpeaking, watch } from '../tests/figureMotionWatch.js';
 
 describe('the arms at rest', () => {
 	it.each([
 		['idle', idle],
 		['speaking', speaking]
-	])('lowers both upper arms about their forward axis, by 1.38 rad, the left one negative, when %s', (_, facts) => {
+	])('lowers both upper arms about their forward axis, by the resting roll, the left one negative, when %s', (_, facts) => {
 		const poses = watch(600, () => facts);
 
 		poses.forEach(({ arms }) => {
-			expect(arms.leftUpperArm.roll).toBeCloseTo(-1.38, 12);
-			expect(arms.rightUpperArm.roll).toBeCloseTo(1.38, 12);
+			expect(arms.leftUpperArm.roll).toBeCloseTo(-restingArm.upperArmRoll, 12);
+			expect(arms.rightUpperArm.roll).toBeCloseTo(restingArm.upperArmRoll, 12);
 			expect(arms.leftUpperArm.yaw).toBe(0);
 			expect(arms.rightUpperArm.yaw).toBe(0);
 		});
 	});
 
-	it('turns the shoulders with the breath, the left up and the right down, by 0.012 rad at the top of a breath', () => {
+	it('turns the shoulders with the breath, the left up and the right down, by the shoulder rise at the top of a breath', () => {
 		const poses = watch(1000, () => idle);
 		const rises = poses.map(({ shoulders }) => shoulders.left.roll);
 
-		expect(Math.max(...rises)).toBeCloseTo(0.012, 4);
-		expect(Math.min(...rises)).toBeCloseTo(-0.012, 4);
+		expect(Math.max(...rises)).toBeCloseTo(restingArm.shoulderRise, 4);
+		expect(Math.min(...rises)).toBeCloseTo(-restingArm.shoulderRise, 4);
 		poses.forEach(({ shoulders }) => expect(shoulders.right.roll).toBeCloseTo(-shoulders.left.roll, 12));
 	});
 
-	it('swings the left upper arm about its x axis with the breath, by 0.01 rad at the top of a breath, and leaves the right one still', () => {
+	it('swings the left upper arm about its x axis with the breath, by the arm swing at the top of a breath, and leaves the right one still', () => {
 		const poses = watch(1000, () => idle);
 		const swings = poses.map(({ arms }) => arms.leftUpperArm.pitch);
 
-		expect(Math.max(...swings)).toBeCloseTo(0.01, 4);
-		expect(Math.min(...swings)).toBeCloseTo(-0.01, 4);
+		expect(Math.max(...swings)).toBeCloseTo(restingArm.upperArmSwing, 4);
+		expect(Math.min(...swings)).toBeCloseTo(-restingArm.upperArmSwing, 4);
 		poses.forEach(({ arms }) => expect(arms.rightUpperArm.pitch).toBe(0));
 	});
 
@@ -38,8 +39,8 @@ describe('the arms at rest', () => {
 		const poses = watch(600, (frame) => (frame < 300 ? idle : speaking), true);
 
 		poses.forEach(({ arms, shoulders }) => {
-			expect(arms.leftUpperArm.roll).toBeCloseTo(-1.38, 12);
-			expect(arms.rightUpperArm.roll).toBeCloseTo(1.38, 12);
+			expect(arms.leftUpperArm.roll).toBeCloseTo(-restingArm.upperArmRoll, 12);
+			expect(arms.rightUpperArm.roll).toBeCloseTo(restingArm.upperArmRoll, 12);
 			expect(shoulders.left.roll).toBeCloseTo(0, 12);
 			expect(shoulders.right.roll).toBeCloseTo(0, 12);
 			expect(arms.leftUpperArm.pitch).toBeCloseTo(0, 12);
