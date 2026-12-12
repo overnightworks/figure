@@ -1,0 +1,8 @@
+claim_id = "dcd483076b66450c958b53f44979b4e2"
+agent = "Claude 5968e348-5e8e-44fc-a353-70d6e57d174c"
+role = "builder"
+base = "765941f995226ae5028415a9712993791fde8fe6"
+branch = "claude/issue-227-browser-test-helpers-one-owner"
+scope = ["scripts/measure_budget_figure.mjs", "src/draw.browser.test.ts", "src/drawClips.browser.test.ts", "src/drawDriving.browser.test.ts", "src/drawRoom.browser.test.ts", "src/drawSpeaking.browser.test.ts", "src/figureFrame.ts", "src/figureMotion.ts", "src/gestureLayer.browser.test.ts", "src/gestureLayer.ts", "src/idleMotion.test.ts", "tests/browserCanvas.ts", "tests/clipBuilder.ts", "tests/figureModel.ts", "tests/figureMotionWatch.ts"]
+opened_commit = "1b0ba51fb7d970c16ebd7fa414299ed3302665c9"
+whole_reason = "The copies the slice gives one owner live in eleven test files, one script and three production modules, each named in the body's scope."
