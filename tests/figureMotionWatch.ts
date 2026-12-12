@@ -1,5 +1,5 @@
 // What the figure motion's tests share to watch a figure frame by frame: a seeded source of chance, the facts, and the poses of a run.
-import { createFigureMotion, lookGain, lookReachDegrees, type FigureFacts, type FigurePose, type SpeakerOffset } from '../src/figureMotion.js';
+import { createFigureMotion, headShare, lookGain, lookReachDegrees, speakerGazeReach, thinkingGaze, type FigureFacts, type FigurePose, type SpeakerOffset } from '../src/figureMotion.js';
 import { gestureClips } from '../src/gestureClips.js';
 import type { FigureGesture } from '../src/gestures.js';
 import { createIdleMotion } from '../src/idleMotion.js';
@@ -30,12 +30,14 @@ export const thinkingAndSpeaking: FigureFacts = { thinking: true, speaking: true
 export const speakerLeft: SpeakerOffset = { across: -0.5, down: 0 };
 /** Where the look-at turns, in degrees, for a gaze of `gazeDegrees`: `lookGain` times it, and no further than the look's reach either way. */
 export const lookAtTurn = (gazeDegrees: number): number => Math.max(-lookReachDegrees, Math.min(lookReachDegrees, gazeDegrees * lookGain));
-/** The picture's thinking look, in the units the pose uses: the gaze 18 degrees to the side and 13 up, and the look-at turning to it. */
-export const thinkingLook = { yaw: lookAtTurn(-18), pitch: lookAtTurn(13) };
-/** The look-at's yaw toward `speakerLeft`, whose gaze is 20 degrees to the left. */
-export const speakerLeftLookYaw = lookAtTurn(-20);
-/** The head's own turn at the picture's thinking look with the sway at rest: half the gaze's yaw and 0.55 of its pitch, in radians. */
-export const thinkingHead = { yaw: -0.15708, pitch: -0.12479, roll: 0 };
+/** The picture's thinking look, in the units the pose uses: the look-at turning to the thinking gaze. */
+export const thinkingLook = { yaw: lookAtTurn(thinkingGaze.yaw), pitch: lookAtTurn(thinkingGaze.pitch) };
+/** The gaze, in degrees, toward a speaker half a viewport to one side and half above: half the reach in each axis, the yaw to the right and the pitch up. */
+export const speakerHalfwayGaze = { yaw: 0.5 * speakerGazeReach.yaw, pitch: 0.5 * speakerGazeReach.pitch };
+/** The look-at's yaw toward `speakerLeft`, whose gaze is the halfway yaw to the left. */
+export const speakerLeftLookYaw = lookAtTurn(-speakerHalfwayGaze.yaw);
+/** The head's own turn at the picture's thinking look with the sway at rest: the head's share of the gaze's yaw and of its pitch, in radians. */
+export const thinkingHead = { yaw: (thinkingGaze.yaw * Math.PI * headShare.yaw) / 180, pitch: (-thinkingGaze.pitch * Math.PI * headShare.pitch) / 180, roll: 0 };
 
 /** The poses of a figure given `factsAt(frame)`, the speaker `speakerAt(frame)` and the mouth weights `mouthAt(frame)` for `frames` frames of 10 ms, while the page asks for reduced motion or not. */
 export function watch(
