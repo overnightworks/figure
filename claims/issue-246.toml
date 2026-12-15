@@ -1,7 +1,0 @@
-claim_id = "1f0b5b8c200f4197b1ad154af182f69d"
-agent = "Claude ab8e8977-4a8f-4474-bb87-248be9c83581"
-role = "builder"
-base = "afcf3931a847624127eccea883b7a7db0339eabd"
-branch = "claude/issue-246-release-0-11-2"
-scope = ["README.md", "package.json"]
-opened_commit = "7f84507e3f309dd2b5ae1b24dbcc103278908688"
