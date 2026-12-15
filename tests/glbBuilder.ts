@@ -2,7 +2,7 @@
 import { buildConformantVrmParts, type ConformantVrmValues } from './figureComposition.ts';
 
 const JSON_CHUNK_TYPE = 0x4e4f534a;
-const BINARY_CHUNK_TYPE = 0x004e4942;
+export const BINARY_CHUNK_TYPE = 0x004e4942;
 const HEADER_BYTES = 12;
 const CHUNK_HEADER_BYTES = 8;
 
@@ -23,8 +23,10 @@ export interface GlbOptions {
 	readonly binary?: Uint8Array;
 	/** The binary chunk's length field instead of its real length. */
 	readonly binaryChunkLengthField?: number;
-	/** Bytes appended after the last chunk, counted in the header's length. */
+	/** Bytes appended after the JSON chunk and the optional binary chunk, before the extra chunks, counted in the header's length. */
 	readonly trailing?: Uint8Array;
+	/** Chunks written last, each with its own type and, when given, a length field instead of its real length. */
+	readonly extraChunks?: readonly { readonly type: number; readonly content: Uint8Array; readonly lengthField?: number }[];
 }
 
 function chunk(type: number, content: Uint8Array, lengthField: number | undefined): Uint8Array {
@@ -36,7 +38,7 @@ function chunk(type: number, content: Uint8Array, lengthField: number | undefine
 	return bytes;
 }
 
-/** Writes a synthetic GLB: the 12-byte header, a JSON chunk padded with spaces, then an optional binary chunk (unpadded, so a size can be exact). */
+/** Writes a synthetic GLB: the 12-byte header, a JSON chunk padded with spaces, an optional binary chunk (unpadded, so a size can be exact), the trailing bytes, then the extra chunks. */
 export function buildGlb(options: GlbOptions = {}): Uint8Array {
 	const jsonBytes =
 		options.jsonBytes ?? new TextEncoder().encode(JSON.stringify(options.json === undefined ? { asset: { version: '2.0' } } : options.json));
@@ -47,7 +49,8 @@ export function buildGlb(options: GlbOptions = {}): Uint8Array {
 		...(options.binary === undefined
 			? []
 			: [chunk(BINARY_CHUNK_TYPE, options.binary, options.binaryChunkLengthField)]),
-		options.trailing ?? new Uint8Array()
+		options.trailing ?? new Uint8Array(),
+		...(options.extraChunks ?? []).map((extra) => chunk(extra.type, extra.content, extra.lengthField))
 	];
 	const bytes = new Uint8Array(HEADER_BYTES + parts.reduce((sum, part) => sum + part.length, 0));
 	const view = new DataView(bytes.buffer);
