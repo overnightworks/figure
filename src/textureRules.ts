@@ -1,7 +1,8 @@
 import type { Refusal } from './codes.js';
 import { attemptRead, indexOf, listOf, objectOf, requiredListOf, unreadable, type JsonObject } from './json.js';
-import { imageSize } from './imageSize.js';
-import type { ImageSize } from './pngHeader.js';
+import { jpegSize } from './jpegHeader.js';
+import { pngSize, type ImageSize } from './pngHeader.js';
+import { webpSize } from './webpHeader.js';
 
 /** The texture budgets a kind of file sets: the longest side of an image and the texels of all images together. */
 export interface TextureBudgets {
@@ -68,10 +69,14 @@ function imageRange(json: JsonObject, image: JsonObject): ByteRange | undefined 
 	};
 }
 
-/** The size of the image in the range; undefined when the range reaches past the chunk or holds no header that can be sized. */
+/**
+ * The size of the image in the range, found by the image's own first bytes and never by a declared MIME type, each reader refusing bytes that are not
+ * its type; undefined when the range reaches past the chunk or holds no header that can be sized.
+ */
 function rangeSize(binaryChunk: Uint8Array | undefined, range: ByteRange): ImageSize | undefined {
 	if (binaryChunk === undefined || range.offset > binaryChunk.length || range.length > binaryChunk.length - range.offset) {
 		return undefined;
 	}
-	return imageSize(binaryChunk.subarray(range.offset, range.offset + range.length));
+	const image = binaryChunk.subarray(range.offset, range.offset + range.length);
+	return pngSize(image) ?? jpegSize(image) ?? webpSize(image);
 }

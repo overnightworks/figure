@@ -3,8 +3,8 @@ import { componentType } from '../src/accessorRules.js';
 import { componentType as builderComponentType } from './figureModel.js';
 import { checkFigure } from '../src/check.js';
 import { figureProfile } from '../src/profile.js';
-import { buildVrmGlb, readGlb } from './figureFixtures.js';
-import { buildBudgetVrm } from './glbBuilder.js';
+import { buildVrmGlb } from './figureFixtures.js';
+import { buildBudgetVrm, readGlb } from './glbBuilder.js';
 
 type Json = Record<string, any>;
 

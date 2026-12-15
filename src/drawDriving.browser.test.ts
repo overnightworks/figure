@@ -174,7 +174,6 @@ describe('a figure driven by the host', () => {
 	it('holds the arms down under reduced motion from the first frame', async () => {
 		await emulateReducedMotion();
 		const { canvas } = await mountFigure();
-		await vi.waitFor(() => expect(shown.get(canvas)).toBeDefined());
 		const nose = await noseNow(canvas);
 
 		expectArmsLowered(await armsNow(canvas), nose);
@@ -567,8 +566,8 @@ describe('a figure driven by the host', () => {
 	});
 
 	it.each([
-		['refused', new Uint8Array([1, 2, 3])],
-		['lost', undefined]
+		[figureSignal.refused, new Uint8Array([1, 2, 3])],
+		[figureSignal.lost, undefined]
 	])('does nothing on a figure that ended with %s when told of a speaker', async (ending, bytes) => {
 		useThePagesFrames();
 		const { canvas, handle } = await mountFigure(bytes);
@@ -609,8 +608,8 @@ describe('a figure driven by the host', () => {
 	});
 
 	it.each([
-		['refused', new Uint8Array([1, 2, 3])],
-		['lost', undefined]
+		[figureSignal.refused, new Uint8Array([1, 2, 3])],
+		[figureSignal.lost, undefined]
 	])('does nothing on a figure that ended with %s and throws nothing', async (ending, bytes) => {
 		useThePagesFrames();
 		const { canvas, handle } = await mountFigure(bytes);

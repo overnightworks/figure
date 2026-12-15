@@ -1,4 +1,4 @@
-import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 import { cdp } from 'vitest/browser';
 import { emulateReducedMotion, readPixels, restorePageVisibility, setPageVisibility, spotsOf, type FaceFeature, type Spot } from '../tests/browserCanvas.js';
 import { buildConformantVrm } from '../tests/figureFixtures.js';

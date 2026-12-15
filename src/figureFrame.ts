@@ -1,6 +1,6 @@
 import { AmbientLight, DirectionalLight, PerspectiveCamera, Quaternion, Scene, Vector3, type Object3D, type WebGLRenderer } from 'three';
 import { VRMUtils, type VRM } from '@pixiv/three-vrm';
-import { figureMood } from './expressions.js';
+import { blinkPreset, figureMood } from './expressions.js';
 import { easeExtents, extentsOf, fieldOfViewDegrees, placeCamera, type Extents } from './framingCamera.js';
 import type { FigureFraming } from './framings.js';
 import { createGestureLayer, quaternionOfTurn, setTurn, type GestureLayer } from './gestureLayer.js';
@@ -139,7 +139,7 @@ function applyPose(vrm: VRM, stageBones: StageBones, gestures: GestureLayer, pos
 	addTurn(stageBones.rightShoulder, pose.shoulders.right);
 	setTurn(stageBones.head, { pitch: pose.head.pitch + spread.head.pitch, yaw: pose.head.yaw + spread.head.yaw, roll: pose.head.roll + spread.head.roll });
 	if (stageBones.neck) setTurn(stageBones.neck, spread.neck);
-	vrm.expressionManager!.setValue('blink', pose.blink);
+	vrm.expressionManager!.setValue(blinkPreset, pose.blink);
 	for (const [shape, weight] of Object.entries(pose.mouth)) vrm.expressionManager!.setValue(shape, weight);
 	for (const mood of Object.values(figureMood)) vrm.expressionManager!.setValue(mood, pose.mood[mood]);
 	vrm.lookAt!.yaw = pose.look.yaw;

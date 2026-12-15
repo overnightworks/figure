@@ -39,7 +39,7 @@ import { fileURLToPath } from 'node:url';
 import { chromium } from 'playwright';
 import { build } from 'vite';
 import { serveConsumer, origin } from '../tests/e2e/serve-consumer.ts';
-import { buildBudgetVrm, buildConformantVrmGlb, buildGlb } from '../tests/glbBuilder.ts';
+import { buildBudgetVrm, buildConformantVrmGlb, buildGlb, readGlb } from '../tests/glbBuilder.ts';
 import { clipParts } from '../tests/clipBuilder.ts';
 import { componentType } from '../tests/figureModel.ts';
 import { buildBudgetRoom } from '../tests/roomBuilder.ts';
@@ -95,14 +95,6 @@ function runGuarded() {
 	}
 	if (error !== undefined) console.error(`cannot start ${command[0]}: ${error.message}`);
 	process.exit(status ?? 1);
-}
-
-/** The JSON and the binary chunk of a GLB, read by the layout of glTF 2.0 section 4.4. */
-function readGlb(bytes) {
-	const view = new DataView(bytes.buffer, bytes.byteOffset, bytes.byteLength);
-	const jsonLength = view.getUint32(12, true);
-	const json = JSON.parse(new TextDecoder().decode(bytes.subarray(20, 20 + jsonLength)));
-	return { json, binary: bytes.subarray(20 + jsonLength + 8) };
 }
 
 function accessorBytes(json, accessorIndex) {
