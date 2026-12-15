@@ -196,19 +196,29 @@ describe('a file followed by many chunks', () => {
 		expect(checkFigure(buildVrmGlb({ trailing: manyEmptyChunks }))).toEqual([]);
 	});
 
-	it('passes the conformant clip and room as they do without them, up to their budgets', () => {
-		const clip = buildClipGlb();
-		const room = buildRoomGlb();
-		expect(checkClip(buildClipGlb({ glb: { trailing: emptyChunksFilling(clipProfile, clip) } }))).toEqual([]);
-		expect(checkRoom(buildRoomGlb({ glb: { trailing: emptyChunksFilling(roomProfile, room) } }))).toEqual([]);
+	it.each([
+		[
+			'clip',
+			() => buildClipGlb({ glb: { trailing: emptyChunksFilling(clipProfile, buildClipGlb()) } }),
+			checkClip
+		],
+		[
+			'room',
+			() => buildRoomGlb({ glb: { trailing: emptyChunksFilling(roomProfile, buildRoomGlb()) } }),
+			checkRoom
+		]
+	])('passes the conformant %s as it does without them, up to its budget', (_name, buildPadded, check) => {
+		expect(check(buildPadded())).toEqual([]);
 	});
 
-	it('refuses a cut chunk header after them as glb_chunk alone', () => {
-		expect(codesOf(buildVrmGlb({ trailing: emptyChunks(100_000, 7) }))).toEqual(['glb_chunk']);
-	});
-
-	it('refuses a chunk that reaches past the end after them as glb_chunk alone', () => {
-		expect(codesOf(buildVrmGlb({ trailing: manyEmptyChunks, extraChunks: [overlongChunk] }))).toEqual(['glb_chunk']);
+	it.each([
+		['a chunk header cut short after many empty chunks', () => buildVrmGlb({ trailing: emptyChunks(100_000, 7) })],
+		[
+			'a chunk past the end after many empty chunks',
+			() => buildVrmGlb({ trailing: manyEmptyChunks, extraChunks: [overlongChunk] })
+		]
+	])('refuses %s as glb_chunk alone', (_name, buildBytes) => {
+		expect(codesOf(buildBytes())).toEqual(['glb_chunk']);
 	});
 
 	it('reports too_large and then glb_chunk for the same file over the budget', () => {
