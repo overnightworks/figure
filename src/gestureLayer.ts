@@ -1,8 +1,8 @@
 import { Euler, Object3D, Quaternion, QuaternionLinearInterpolant, type Interpolant, type QuaternionKeyframeTrack } from 'three';
 import type { VRMHumanoid } from '@pixiv/three-vrm';
-import { boneClock, clipWeight, gestureClips, isClipBone, type ClipBone, type ClipTiming, type TurnKey } from './gestureClips.js';
+import { boneClock, clipWeight, gestureClips, isClipBone, type ClipBone, type ClipTiming, type Turn, type TurnKey } from './gestureClips.js';
 import type { FigureGesture } from './gestures.js';
-import type { GesturePlay, Turn } from './figureMotion.js';
+import type { GesturePlay } from './figureMotion.js';
 
 const turnAsEuler = new Euler();
 

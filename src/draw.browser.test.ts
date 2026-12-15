@@ -588,13 +588,11 @@ describe('mount in a browser', () => {
 					await vi.waitFor(() => expect(clock.pending).toBe(1));
 
 					runFrames(clock, 40, 60);
-					await new Promise((settled) => setTimeout(settled, 0));
 
 					expect(handle.signal).toBe(figureSignal.slow);
 					expect(reported).toEqual([thrown, thrown]);
 					handle.dispose();
 					runFrames(clock, 2, 60);
-					await new Promise((settled) => setTimeout(settled, 0));
 					expect(reported).toEqual([thrown, thrown]);
 				} finally {
 					stop();

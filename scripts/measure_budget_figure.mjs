@@ -41,6 +41,7 @@ import { build } from 'vite';
 import { serveConsumer, origin } from '../tests/e2e/serve-consumer.ts';
 import { buildBudgetVrm, buildConformantVrmGlb, buildGlb } from '../tests/glbBuilder.ts';
 import { clipParts } from '../tests/clipBuilder.ts';
+import { componentType } from '../tests/figureModel.ts';
 import { buildBudgetRoom } from '../tests/roomBuilder.ts';
 
 const scriptPath = fileURLToPath(import.meta.url);
@@ -61,7 +62,12 @@ const shownPixels = 500;
 const clipKeyBytes = { times: 4, rotation: 16 };
 const rgbaBytesPerTexel = 4;
 const morphTextureBytesPerTexel = 16;
-const componentBytes = { 5121: 1, 5123: 2, 5125: 4, 5126: 4 };
+const componentBytes = {
+	[componentType.unsignedByte]: 1,
+	[componentType.unsignedShort]: 2,
+	[componentType.unsignedInt]: 4,
+	[componentType.float]: 4
+};
 const componentCounts = { SCALAR: 1, VEC2: 2, VEC3: 3, VEC4: 4, MAT4: 16 };
 
 /**

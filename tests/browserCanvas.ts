@@ -53,6 +53,38 @@ export function spotsOf(pixels: Uint8Array, width: number, height: number): Reco
 	return spots;
 }
 
+/** How far the arms' top pixel rises, in pixels at a canvas 200 wide, for a test to call an arm raised. */
+export const raisedPixels = 20;
+
+/** The longest a test waits for something the page does on its own. */
+export const settleMilliseconds = 5000;
+
+/** The row of the arms' highest pixel. */
+export function armTop(features: Record<FaceFeature, Spot[]>): number {
+	return Math.min(...features.arm.map((spot) => spot.y));
+}
+
+const speakers: HTMLElement[] = [];
+
+/** Puts a small element of the page at `x` and `y` CSS pixels from the viewport's top left, in the page's body or detached when `attach` is false; `removeSpeakers` takes it away. */
+export function speakerAt(x: number, y: number, attach = true): HTMLElement {
+	const speaker = document.createElement('div');
+	speaker.style.cssText = `position: fixed; left: ${x}px; top: ${y}px; width: 20px; height: 20px`;
+	if (attach) document.body.append(speaker);
+	speakers.push(speaker);
+	return speaker;
+}
+
+/** Has `removeSpeakers` take away an element a test made itself as a speaker or the speaker's ancestor. */
+export function trackSpeaker(element: HTMLElement): void {
+	speakers.push(element);
+}
+
+/** Removes every element `speakerAt` and `trackSpeaker` collected, for a test's `afterEach`. */
+export function removeSpeakers(): void {
+	speakers.splice(0).forEach((speaker) => speaker.remove());
+}
+
 /** The number of spots and their mean position. */
 export function centreOf(spots: readonly Spot[]): { count: number; x: number; y: number } {
 	const sum = spots.reduce((total, { x, y }) => ({ x: total.x + x, y: total.y + y }), { x: 0, y: 0 });

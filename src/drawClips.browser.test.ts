@@ -1,6 +1,6 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { buildArmUpClip, buildClipGlb, buildClipGlbOfSize, filesTheLibraryThrowsOn } from '../tests/clipFixtures.js';
-import { type FaceFeature, type Spot, nextFrame } from '../tests/browserCanvas.js';
+import { armTop, raisedPixels, settleMilliseconds, type FaceFeature, type Spot, nextFrame } from '../tests/browserCanvas.js';
 import { startFigureWatch, type FigureWatch } from '../tests/figureWatch.js';
 import { gestureClips, gestureLengthSeconds } from './gestureClips.js';
 import { loadClip } from './clipLoader.js';
@@ -12,9 +12,6 @@ import { figureSignal, type FigureSignal } from './signals.js';
 
 type Features = Record<FaceFeature, Spot[]>;
 
-/** How far the arms' top pixel rises, in pixels at a canvas 200 wide, for a test to call an arm raised. */
-const raisedPixels = 20;
-const armTop = (features: Features) => Math.min(...features.arm.map((spot) => spot.y));
 const isRaised = (features: Features, resting: Features) => armTop(features) < armTop(resting) - raisedPixels;
 
 /** The seconds the persona's clip holds the arm up: more than a neutral wave takes. */
@@ -23,8 +20,6 @@ const holdingClip = () => buildArmUpClip(holdSeconds);
 
 /** The seconds after a call at which a neutral wave is over and the persona's clip still holds the arm: the length of the neutral wave and a margin. */
 const afterNeutralWaveSeconds = gestureLengthSeconds(gestureClips[figureGesture.wave]) + 1;
-/** The longest a test waits for something the page does on its own. */
-const settleMilliseconds = 5000;
 const framesAfterDispose = 5;
 
 /**

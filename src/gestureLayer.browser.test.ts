@@ -1,6 +1,6 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { cdp } from 'vitest/browser';
-import { centreOf, coversSomething, emulateReducedMotion, nextFrame, readPixels, restorePageVisibility, setPageVisibility, spotsOf, steppedFrameMilliseconds, takeOverFrames, type FaceFeature, type FrameClock, type Spot } from '../tests/browserCanvas.js';
+import { armTop, centreOf, coversSomething, raisedPixels, emulateReducedMotion, nextFrame, readPixels, restorePageVisibility, setPageVisibility, spotsOf, steppedFrameMilliseconds, takeOverFrames, type FaceFeature, type FrameClock, type Spot } from '../tests/browserCanvas.js';
 import { startFigureWatch, type FigureWatch } from '../tests/figureWatch.js';
 import { WebGLRenderer, type Object3D } from 'three';
 import { VRMUtils, type VRM, type VRMHumanBoneName } from '@pixiv/three-vrm';
@@ -19,10 +19,9 @@ import { figureGesture, type FigureGesture } from './gestures.js';
 
 type Features = Record<FaceFeature, Spot[]>;
 
-/** How far the arms' top pixel rises, in pixels at a canvas 200 wide, for a test to call the hand raised, and how near its resting height it has to be to call the arm at rest. */
-const raisedPixels = 20;
+/** How near its resting height the arm's top pixel has to be, in pixels at a canvas 200 wide, to call the arm at rest. */
 const restPixels = 6;
-/** The raised hand's top rows lie beside the face: on one side of the nose's column and no further from it than this many spans between the outer edges of the eyes. */
+/** A waving hand's top rows lie beside the face: on one side of the nose's column and no further from it than this many spans between the outer edges of the eyes; a wave reaches out wider than a hand at the chin. */
 const besideFaceEyeSpans = 2.5;
 /** How many pictures in a row show the arm at rest for a wave to be over, and the longest, in seconds, a wave is waited for. */
 const restPictures = 5;
@@ -34,7 +33,6 @@ const testTimeoutMilliseconds = 2 * longestWaitSeconds * 1000;
 /** The frames waited after a canvas leaves the viewport, for the observer to report it and the loop to pause. */
 const outOfViewFrames = 10;
 
-const armTop = (features: Features) => Math.min(...features.arm.map((spot) => spot.y));
 const noseOf = (features: Features) => centreOf(features.nose);
 
 /** The hand is up beside the face: the arms' top rows are raised above the arm at rest and on one side of the nose, the nose in view. */
