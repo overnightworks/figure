@@ -150,10 +150,10 @@ describe('the idle motion', () => {
 			const motion = createIdleMotion(() => drawn);
 			const poses = Array.from({ length: 1000 }, () => motion.advance(frameSeconds, false)).slice(300);
 
-			poses.forEach(({ eyes }) => {
-				expect(eyes.yaw * side).toBeGreaterThan(eyeJumpReach.yaw * 0.99);
-				expect(eyes.pitch * side).toBeGreaterThan(eyeJumpReach.pitch * 0.99);
-			});
+			const leastReach = (axis: 'yaw' | 'pitch') => -largest(poses.map(({ eyes }) => -eyes[axis] * side));
+
+			expect(leastReach('yaw')).toBeGreaterThan(eyeJumpReach.yaw * 0.99);
+			expect(leastReach('pitch')).toBeGreaterThan(eyeJumpReach.pitch * 0.99);
 		});
 
 		it('breathes and sways, so the pose varies over time', () => {
