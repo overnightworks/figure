@@ -431,3 +431,10 @@ export function buildBudgetVrm(values: ConformantVrmValues, budgets: FigureBudge
 	while (glb.length > budgets.fileBudgetBytes && morphTargets > 0) glb = buildWith(--morphTargets);
 	return { glb, morphTargets };
 }
+
+/** The JSON and binary chunks of a GLB, read from its bytes as glTF 2.0 lays them out (section 4.4). */
+export function readGlb(glb: Uint8Array): { json: Record<string, any>; binary: Uint8Array } {
+	const view = new DataView(glb.buffer, glb.byteOffset, glb.byteLength);
+	const jsonEnd = 20 + view.getUint32(12, true);
+	return { json: JSON.parse(new TextDecoder().decode(glb.subarray(20, jsonEnd))), binary: glb.subarray(jsonEnd + 8) };
+}

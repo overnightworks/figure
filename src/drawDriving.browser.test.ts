@@ -567,8 +567,8 @@ describe('a figure driven by the host', () => {
 	});
 
 	it.each([
-		['refused', new Uint8Array([1, 2, 3])],
-		['lost', undefined]
+		[figureSignal.refused, new Uint8Array([1, 2, 3])],
+		[figureSignal.lost, undefined]
 	])('does nothing on a figure that ended with %s when told of a speaker', async (ending, bytes) => {
 		useThePagesFrames();
 		const { canvas, handle } = await mountFigure(bytes);
@@ -609,8 +609,8 @@ describe('a figure driven by the host', () => {
 	});
 
 	it.each([
-		['refused', new Uint8Array([1, 2, 3])],
-		['lost', undefined]
+		[figureSignal.refused, new Uint8Array([1, 2, 3])],
+		[figureSignal.lost, undefined]
 	])('does nothing on a figure that ended with %s and throws nothing', async (ending, bytes) => {
 		useThePagesFrames();
 		const { canvas, handle } = await mountFigure(bytes);
