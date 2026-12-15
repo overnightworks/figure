@@ -71,14 +71,14 @@ function checkContainer(
 		refusals.push({ code: 'glb_length' });
 	}
 	const chunks = readChunks(bytes);
-	if (chunks?.[0]?.type !== JSON_CHUNK_TYPE) {
+	if (chunks?.first.type !== JSON_CHUNK_TYPE) {
 		return [...refusals, { code: 'glb_chunk' }];
 	}
-	const json = parseJsonObject(chunks[0].content);
+	const json = parseJsonObject(chunks.first.content);
 	if (json === undefined) {
 		return [...refusals, { code: 'glb_json' }];
 	}
-	const binaryChunk = chunks[1]?.type === BINARY_CHUNK_TYPE ? chunks[1].content : undefined;
+	const binaryChunk = chunks.second?.type === BINARY_CHUNK_TYPE ? chunks.second.content : undefined;
 	return [
 		...refusals,
 		...extensionRefusals(json, profile),
@@ -88,10 +88,14 @@ function checkContainer(
 	];
 }
 
-/** Walks the chunks against the bytes that are there; undefined when one reaches past the end. */
-function readChunks(bytes: Uint8Array): Chunk[] | undefined {
+/**
+ * Walks every chunk against the bytes that are there and keeps only the first two, the only ones the check reads;
+ * undefined when a chunk reaches past the end or its header is cut short, or when there is no chunk.
+ */
+function readChunks(bytes: Uint8Array): { first: Chunk; second: Chunk | undefined } | undefined {
 	const view = new DataView(bytes.buffer, bytes.byteOffset, bytes.length);
-	const chunks: Chunk[] = [];
+	let first: Chunk | undefined;
+	let second: Chunk | undefined;
 	let offset = GLB_HEADER_BYTES;
 	while (offset < bytes.length) {
 		if (bytes.length - offset < CHUNK_HEADER_BYTES) {
@@ -102,13 +106,20 @@ function readChunks(bytes: Uint8Array): Chunk[] | undefined {
 		if (contentLength > bytes.length - contentStart) {
 			return undefined;
 		}
-		chunks.push({
-			type: view.getUint32(offset + 4, true),
-			content: bytes.subarray(contentStart, contentStart + contentLength)
-		});
+		if (second === undefined) {
+			const chunk = {
+				type: view.getUint32(offset + 4, true),
+				content: bytes.subarray(contentStart, contentStart + contentLength)
+			};
+			if (first === undefined) {
+				first = chunk;
+			} else {
+				second = chunk;
+			}
+		}
 		offset = contentStart + contentLength;
 	}
-	return chunks;
+	return first === undefined ? undefined : { first, second };
 }
 
 function parseJsonObject(content: Uint8Array): JsonObject | undefined {
