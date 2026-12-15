@@ -1,5 +1,5 @@
 claim_id = "dcd483076b66450c958b53f44979b4e2"
-agent = "Claude 5968e348-5e8e-44fc-a353-70d6e57d174c"
+agent = "Claude ab8e8977-4a8f-4474-bb87-248be9c83581"
 role = "builder"
 base = "765941f995226ae5028415a9712993791fde8fe6"
 branch = "claude/issue-227-browser-test-helpers-one-owner"
