@@ -1,0 +1,7 @@
+claim_id = "54970f0a498443e3b5fc7880cc62b8bd"
+agent = "Claude ab8e8977-4a8f-4474-bb87-248be9c83581"
+role = "builder"
+base = "67667e7d698f3b66d5e81ec110bcbaceb2a5867a"
+branch = "claude/issue-236-eye-jump-reach-once-guard-values"
+scope = ["src/frameTimeGuard.test.ts", "src/idleMotion.test.ts"]
+opened_commit = "8fa3e47e7fee11ae9ff7124d31c28e919cb52645"
