@@ -9,6 +9,9 @@ export const mouthShape = {
 
 export type MouthShape = (typeof mouthShape)[keyof typeof mouthShape];
 
+/** The VRM expression preset that closes the eyes; the figure's blink drives it and the profile requires it. */
+export const blinkPreset = 'blink';
+
 /** The five moods a figure's face carries, one VRM expression preset each. */
 export const figureMood = {
 	happy: 'happy',

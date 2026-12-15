@@ -34,10 +34,8 @@
     "build": "tsc && node scripts/write_vocabulary.mjs && node scripts/write_command_shebang.mjs",
     "prepack": "pnpm run build",
     "check": "tsc --noEmit && tsc --noEmit -p tests/tsconfig.node.json && tsc --noEmit -p tests",
-    "test": "vitest run --project node",
     "test:coverage": "vitest run --coverage",
     "test:consumer": "playwright test --config tests/e2e/playwright.config.ts",
-    "test:browser": "vitest run --project browser",
     "stage": "vite build --config tests/stage/vite.config.ts && vite preview --config tests/stage/vite.config.ts"
   },
   "packageManager": "pnpm@12.21.0",

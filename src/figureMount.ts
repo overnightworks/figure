@@ -60,13 +60,10 @@ function ended(signal: FigureSignal): Outcome {
 }
 
 /** How the host reports its facts to the loop that draws them: the handle's verbs, which it spreads. */
-interface Verbs {
-	readonly think: (working: boolean) => void;
-	readonly listen: (speaker: Element | null) => void;
-	readonly speak: (sentence: Sentence) => void;
+type Verbs = Pick<FigureHandle, 'think' | 'listen' | 'speak'> & {
 	readonly gesture: (name: unknown) => void;
 	readonly frame: (name: unknown) => void;
-}
+};
 
 /** A loop's stop, and the verbs that give it the facts it draws from. */
 interface Loop {
@@ -162,14 +159,14 @@ function createFrameDrawer(stage: FigureStage, canvas: HTMLCanvasElement, state:
 function createLoopVerbs(stage: FigureStage, state: LoopState): Verbs {
 	const { motion, voiceTap, soundMouth, reducedMotion } = state;
 	return {
-		think: (working: boolean) => {
+		think: (working) => {
 			state.facts = { ...state.facts, thinking: working === true };
 		},
-		listen: (element: Element | null) => {
+		listen: (element) => {
 			// Without the check a stopped loop would hold the host's element in memory again, which `stop` released; no frame reads it.
 			if (!state.stopped) state.speaker = element;
 		},
-		speak: (sentence: Sentence) => {
+		speak: (sentence) => {
 			// Without the check a voice would be tapped again after `stop` released its tap.
 			if (state.stopped) return;
 			const speaking = typeof sentence === 'object' && sentence !== null;

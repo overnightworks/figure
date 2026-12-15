@@ -5,8 +5,9 @@ const BYTES_PER_FLOAT = 4;
 
 export type Quaternion = readonly [x: number, y: number, z: number, w: number];
 
-/** The humanoid bones a clip file names; the caller reads the required ones from the profile. */
+/** The spec version and the humanoid bones a clip file names; the caller reads them from the profile. */
 export interface ClipValues {
+	readonly specVersion: string;
 	readonly requiredHumanBones: readonly string[];
 }
 
@@ -92,7 +93,7 @@ export function clipParts(
 	const json = {
 		asset: { version: '2.0' },
 		extensionsUsed: ['VRMC_vrm_animation'],
-		extensions: { VRMC_vrm_animation: { specVersion: '1.0', humanoid: { humanBones } } },
+		extensions: { VRMC_vrm_animation: { specVersion: values.specVersion, humanoid: { humanBones } } },
 		scene: 0,
 		scenes: [{ nodes: nodes.map((_node, index) => index) }],
 		nodes,

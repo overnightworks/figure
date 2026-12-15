@@ -61,6 +61,7 @@ while (pending.length > 0) {
     if (specifier.startsWith(".")) pending.push(resolve("/", declaration, "..", specifier).slice(1).replace(/\.js$/, ".d.ts"));
   }
 }
+console.log(`${reached.size} declarations read from draw.d.ts, none names a three type`);
 ' "${installed}"
 rm -rf "${install_directory}/node_modules/three" "${install_directory}/node_modules/@pixiv"
 npx figure check synthetic.vrm
@@ -68,6 +69,16 @@ for clip in base-clips/*.vrma; do
   npx figure check --as clip "${clip}"
 done
 npx figure check --as room synthetic-room.glb
+node --input-type=module -e '
+import { readFileSync } from "node:fs";
+const path = process.argv[1] + "/dist/framingCamera.js";
+const outside = [...readFileSync(path, "utf8").matchAll(/(?:from|import\()\s*["\x27]([^"\x27.][^"\x27]*)["\x27]/g)].map(([, specifier]) => specifier);
+if (outside.length > 0) {
+  console.error(`dist/framingCamera.js imports ${outside.join(", ")}`);
+  process.exit(1);
+}
+await import(path);
+' "${installed}"
 node --input-type=module -e "for (const entry of ['', '/codes', '/profile']) await import('overnightworks-figure' + entry)"
 node --input-type=module -e "const root = await import('overnightworks-figure'); const profile = await import('overnightworks-figure/profile'); if (typeof root.checkRoom !== 'function' || root.roomProfile === undefined || profile.roomProfile === undefined) process.exit(1)"
 node --input-type=module -e '

@@ -1,4 +1,4 @@
-import { figureMood, mouthShape } from './expressions.js';
+import { blinkPreset, figureMood, mouthShape } from './expressions.js';
 
 /** The bones VRM 1.0 requires in `humanoid.humanBones`; each entry names a node. */
 const requiredHumanBones = [
@@ -33,7 +33,7 @@ export const figureProfile = {
 	],
 	fileBudgetBytes: 12 * 1024 * 1024,
 	vrmSpecVersion: '1.0',
-	presets: [...Object.values(mouthShape), 'blink', ...Object.values(figureMood)],
+	presets: [...Object.values(mouthShape), blinkPreset, ...Object.values(figureMood)],
 	requiredHumanBones,
 	licence: {
 		allowRedistribution: true,
