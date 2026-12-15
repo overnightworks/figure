@@ -1,0 +1,7 @@
+claim_id = "974fa55ed104402e9fbb8e14dff6184d"
+agent = "Claude ab8e8977-4a8f-4474-bb87-248be9c83581"
+role = "builder"
+base = "67667e7d698f3b66d5e81ec110bcbaceb2a5867a"
+branch = "claude/issue-235-reduced-motion-arms-test-steps"
+scope = ["src/drawDriving.browser.test.ts"]
+opened_commit = "82cd91a45ba1de75e79e5fde7485b77a7baa39dc"
