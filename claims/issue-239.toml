@@ -1,0 +1,7 @@
+claim_id = "6df99641e37a440198aaa1c619ae49db"
+agent = "Claude ab8e8977-4a8f-4474-bb87-248be9c83581"
+role = "builder"
+base = "67667e7d698f3b66d5e81ec110bcbaceb2a5867a"
+branch = "claude/issue-239-check-walks-chunks-without-objects"
+scope = ["src/check.test.ts", "src/check.ts", "tests/glbBuilder.ts"]
+opened_commit = "aa47191758519e57abd39ad75d8b47a34656433e"
