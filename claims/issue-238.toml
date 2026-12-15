@@ -1,8 +1,0 @@
-claim_id = "e59a528e227f4b53a56da1b16eeb3cbf"
-agent = "Claude ab8e8977-4a8f-4474-bb87-248be9c83581"
-role = "builder"
-base = "67667e7d698f3b66d5e81ec110bcbaceb2a5867a"
-branch = "claude/issue-238-architecture-tidy-one-owner"
-scope = ["docs/ARCHITECTURE.md", "package.json", "scripts/check_packed_tarball.sh", "scripts/measure_budget_figure.mjs", "src/drawDriving.browser.test.ts", "src/drawFraming.browser.test.ts", "src/expressions.ts", "src/figureFrame.ts", "src/figureMount.ts", "src/imageSize.ts", "src/profile.ts", "src/textureRules.ts", "tests/clipBuilder.ts", "tests/figureFixtures.ts", "tests/glbBuilder.ts", "tests/tsconfig.json", "tests/tsconfig.node.json", "tsconfig.json"]
-opened_commit = "38c696837d8f9282fb421fe02ebe7fc7591cae34"
-whole_reason = "Eight one-owner tidies of one audit, each a few lines; split, each would be a lane for a handful of lines."
