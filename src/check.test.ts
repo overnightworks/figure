@@ -10,6 +10,13 @@ function codesOf(bytes: Uint8Array): string[] {
 	return checkFigure(bytes).map(({ code }) => code);
 }
 
+const emptyChunkBytes = 8;
+const unknownChunkType = 0x00000001;
+/** `count` chunks of type 0 and length 0, then `loose` bytes that are no chunk. */
+const emptyChunks = (count: number, loose = 0) => new Uint8Array(emptyChunkBytes * count + loose);
+const manyEmptyChunks = emptyChunks(100_000);
+const overlongChunk = { type: unknownChunkType, content: new Uint8Array(), lengthField: 4096 };
+
 describe('checkFigure', () => {
 	it('passes a synthetic GLB with a JSON chunk, a binary chunk and an allowed extension in use', () => {
 		expect(checkFigure(buildVrmGlb())).toEqual([]);
@@ -52,8 +59,13 @@ describe('checkFigure', () => {
 		['a JSON chunk longer than the file', buildVrmGlb({ jsonChunkLengthField: 0xffffffff })],
 		['a binary chunk longer than the file', buildVrmGlb({ binary: new Uint8Array(4), binaryChunkLengthField: 4096 })],
 		['a chunk header cut short', buildVrmGlb({ trailing: new Uint8Array(7) })],
-		['a first chunk that is not the JSON chunk', buildVrmGlb({ firstChunkType: 0x004e4942 })],
-		['no chunk at all', buildHeaderOnlyGlb()]
+		['a first chunk that is not the JSON chunk', buildVrmGlb({ firstChunkType: BINARY_CHUNK_TYPE })],
+		['no chunk at all', buildHeaderOnlyGlb()],
+		['a chunk header cut short after many empty chunks', buildVrmGlb({ trailing: emptyChunks(100_000, 7) })],
+		[
+			'a chunk past the end after many empty chunks',
+			buildVrmGlb({ trailing: manyEmptyChunks, extraChunks: [overlongChunk] })
+		]
 	])('refuses %s as glb_chunk alone', (_name, bytes) => {
 		expect(codesOf(bytes)).toEqual(['glb_chunk']);
 	});
@@ -178,54 +190,6 @@ describe('checkFigure', () => {
 	it('reports too_large beside not_glb for a large file that is not GLB', () => {
 		expect(codesOf(new Uint8Array(figureProfile.fileBudgetBytes + 1))).toEqual(['too_large', 'not_glb']);
 	});
-});
-
-describe('a file followed by many chunks', () => {
-	const emptyChunkBytes = 8;
-	const unknownChunkType = 0x00000001;
-	/** `count` chunks of type 0 and length 0, then `loose` bytes that are no chunk. */
-	const emptyChunks = (count: number, loose = 0) => new Uint8Array(emptyChunkBytes * count + loose);
-	const manyEmptyChunks = emptyChunks(100_000);
-	const chunksPastTheBudget = Math.ceil(figureProfile.fileBudgetBytes / emptyChunkBytes);
-	const overlongChunk = { type: unknownChunkType, content: new Uint8Array(), lengthField: 4096 };
-
-	const emptyChunksFilling = (profile: { fileBudgetBytes: number }, conformant: Uint8Array) =>
-		emptyChunks(Math.floor((profile.fileBudgetBytes - conformant.length) / emptyChunkBytes));
-
-	it('passes the conformant figure as it does without them', () => {
-		expect(checkFigure(buildVrmGlb({ trailing: manyEmptyChunks }))).toEqual([]);
-	});
-
-	it.each([
-		[
-			'clip',
-			() => buildClipGlb({ glb: { trailing: emptyChunksFilling(clipProfile, buildClipGlb()) } }),
-			checkClip
-		],
-		[
-			'room',
-			() => buildRoomGlb({ glb: { trailing: emptyChunksFilling(roomProfile, buildRoomGlb()) } }),
-			checkRoom
-		]
-	])('passes the conformant %s as it does without them, up to its budget', (_name, buildPadded, check) => {
-		expect(check(buildPadded())).toEqual([]);
-	});
-
-	it.each([
-		['a chunk header cut short after many empty chunks', () => buildVrmGlb({ trailing: emptyChunks(100_000, 7) })],
-		[
-			'a chunk past the end after many empty chunks',
-			() => buildVrmGlb({ trailing: manyEmptyChunks, extraChunks: [overlongChunk] })
-		]
-	])('refuses %s as glb_chunk alone', (_name, buildBytes) => {
-		expect(codesOf(buildBytes())).toEqual(['glb_chunk']);
-	});
-
-	it('reports too_large and then glb_chunk for the same file over the budget', () => {
-		const bytes = buildVrmGlb({ trailing: emptyChunks(chunksPastTheBudget), extraChunks: [overlongChunk] });
-		expect(bytes.length).toBeGreaterThan(figureProfile.fileBudgetBytes);
-		expect(codesOf(bytes)).toEqual(['too_large', 'glb_chunk']);
-	});
 
 	it('ignores a binary chunk that is not the second chunk', () => {
 		const { json, binary } = vrmParts();
@@ -244,6 +208,35 @@ describe('a file followed by many chunks', () => {
 	it('uses the second chunk as the binary chunk and ignores a repeated one', () => {
 		const repeated = { type: BINARY_CHUNK_TYPE, content: new Uint8Array(4).fill(0xff) };
 		expect(checkFigure(buildVrmGlb({ extraChunks: [repeated] }))).toEqual([]);
+	});
+});
+
+describe('a file followed by many chunks', () => {
+	const chunksPastTheBudget = Math.ceil(figureProfile.fileBudgetBytes / emptyChunkBytes);
+
+	const emptyChunksFilling = (profile: { fileBudgetBytes: number }, conformant: Uint8Array) =>
+		emptyChunks(Math.floor((profile.fileBudgetBytes - conformant.length) / emptyChunkBytes));
+
+	it.each([
+		['figure', () => buildVrmGlb({ trailing: manyEmptyChunks }), checkFigure],
+		[
+			'clip',
+			() => buildClipGlb({ glb: { trailing: emptyChunksFilling(clipProfile, buildClipGlb()) } }),
+			checkClip
+		],
+		[
+			'room',
+			() => buildRoomGlb({ glb: { trailing: emptyChunksFilling(roomProfile, buildRoomGlb()) } }),
+			checkRoom
+		]
+	])('passes the conformant %s as it does without them, padded with empty chunks', (_name, buildPadded, check) => {
+		expect(check(buildPadded())).toEqual([]);
+	});
+
+	it('reports too_large and then glb_chunk for the same file over the budget', () => {
+		const bytes = buildVrmGlb({ trailing: emptyChunks(chunksPastTheBudget), extraChunks: [overlongChunk] });
+		expect(bytes.length).toBeGreaterThan(figureProfile.fileBudgetBytes);
+		expect(codesOf(bytes)).toEqual(['too_large', 'glb_chunk']);
 	});
 });
 

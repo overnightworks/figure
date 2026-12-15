@@ -23,7 +23,7 @@ export interface GlbOptions {
 	readonly binary?: Uint8Array;
 	/** The binary chunk's length field instead of its real length. */
 	readonly binaryChunkLengthField?: number;
-	/** Bytes appended after the binary chunk and before the extra chunks, counted in the header's length. */
+	/** Bytes appended after the JSON chunk and the optional binary chunk, before the extra chunks, counted in the header's length. */
 	readonly trailing?: Uint8Array;
 	/** Chunks written last, each with its own type and, when given, a length field instead of its real length. */
 	readonly extraChunks?: readonly { readonly type: number; readonly content: Uint8Array; readonly lengthField?: number }[];
@@ -38,7 +38,7 @@ function chunk(type: number, content: Uint8Array, lengthField: number | undefine
 	return bytes;
 }
 
-/** Writes a synthetic GLB: the 12-byte header, a JSON chunk padded with spaces, then an optional binary chunk (unpadded, so a size can be exact). */
+/** Writes a synthetic GLB: the 12-byte header, a JSON chunk padded with spaces, an optional binary chunk (unpadded, so a size can be exact), the trailing bytes, then the extra chunks. */
 export function buildGlb(options: GlbOptions = {}): Uint8Array {
 	const jsonBytes =
 		options.jsonBytes ?? new TextEncoder().encode(JSON.stringify(options.json === undefined ? { asset: { version: '2.0' } } : options.json));
