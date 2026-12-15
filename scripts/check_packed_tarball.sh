@@ -78,6 +78,7 @@ if (outside.length > 0) {
   process.exit(1);
 }
 await import(path);
+console.log("dist/framingCamera.js imports only relative modules and loads without three");
 ' "${installed}"
 node --input-type=module -e "for (const entry of ['', '/codes', '/profile']) await import('overnightworks-figure' + entry)"
 node --input-type=module -e "const root = await import('overnightworks-figure'); const profile = await import('overnightworks-figure/profile'); if (typeof root.checkRoom !== 'function' || root.roomProfile === undefined || profile.roomProfile === undefined) process.exit(1)"
