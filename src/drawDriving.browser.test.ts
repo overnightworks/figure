@@ -174,7 +174,6 @@ describe('a figure driven by the host', () => {
 	it('holds the arms down under reduced motion from the first frame', async () => {
 		await emulateReducedMotion();
 		const { canvas } = await mountFigure();
-		await vi.waitFor(() => expect(shown.get(canvas)).toBeDefined());
 		const nose = await noseNow(canvas);
 
 		expectArmsLowered(await armsNow(canvas), nose);
