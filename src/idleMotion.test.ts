@@ -52,6 +52,11 @@ function glanceStarts(poses: readonly IdlePose[]): number[] {
 	return starts;
 }
 
+/** The largest of `values`, reduced without spreading them into a call, which long runs overflow. */
+function largest(values: readonly number[]): number {
+	return values.reduce((most, value) => Math.max(most, value), -Infinity);
+}
+
 function gaps(frames: readonly number[]): number[] {
 	return frames.slice(1).map((frame, index) => seconds(frame - frames[index]!));
 }
@@ -116,7 +121,7 @@ describe('the idle motion', () => {
 				expect(gap).toBeGreaterThanOrEqual(3 - 2 * frameSeconds);
 				expect(gap).toBeLessThanOrEqual(8 + 2 * frameSeconds);
 			});
-			expect(Math.max(...poses.map((pose) => Math.abs(pose.glance.yaw)))).toBeGreaterThan(5);
+			expect(largest(poses.map((pose) => Math.abs(pose.glance.yaw)))).toBeGreaterThan(5);
 		});
 
 		it('makes small jumps of the eyes, each within its reach and 0.5 to 2.5 seconds after the last', () => {
@@ -129,11 +134,13 @@ describe('the idle motion', () => {
 				expect(gap).toBeLessThanOrEqual(2.5 + 2 * frameSeconds);
 			});
 			expect(new Set(gaps(jumps).map((gap) => gap.toFixed(2))).size).toBeGreaterThan(50);
-			poses.forEach(({ eyes }) => {
-				expect(Math.abs(eyes.yaw)).toBeLessThanOrEqual(eyeJumpReach.yaw);
-				expect(Math.abs(eyes.pitch)).toBeLessThanOrEqual(eyeJumpReach.pitch);
-			});
-			expect(Math.max(...poses.map((pose) => Math.abs(pose.eyes.yaw)))).toBeGreaterThan(eyeJumpReach.yaw / 2);
+			const reach = {
+				yaw: largest(poses.map((pose) => Math.abs(pose.eyes.yaw))),
+				pitch: largest(poses.map((pose) => Math.abs(pose.eyes.pitch)))
+			};
+			expect(reach.yaw).toBeLessThanOrEqual(eyeJumpReach.yaw);
+			expect(reach.pitch).toBeLessThanOrEqual(eyeJumpReach.pitch);
+			expect(reach.yaw).toBeGreaterThan(eyeJumpReach.yaw / 2);
 		});
 
 		it.each([
