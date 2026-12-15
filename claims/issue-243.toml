@@ -1,0 +1,7 @@
+claim_id = "1bc71107576b4836acf4cd0fa4637cb4"
+agent = "Claude ab8e8977-4a8f-4474-bb87-248be9c83581"
+role = "builder"
+base = "f46e3756292994641fb3144f1054a2d1eab8086c"
+branch = "claude/issue-243-audit-cadences-100-200-30"
+scope = [".aco/board.toml"]
+opened_commit = "2b98417ff450f2bd336d7aaabb3f677e76d21f3a"
