@@ -1,0 +1,7 @@
+claim_id = "8ea35e5231584379aee942406e90cb73"
+agent = "Claude fa0cd9d2-1f12-4251-b1c9-2daebda2576f"
+role = "builder"
+base = "f6158a2a24276cc2290b1f51a3a8c9fda1b12f1e"
+branch = "dependabot/npm_and_yarn/playwright-82e7ffa314"
+scope = ["package.json", "pnpm-lock.yaml"]
+opened_commit = "0fd9362f78a401ea6f9f02d175f0e8e24f41f258"
