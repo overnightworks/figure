@@ -1,8 +1,0 @@
-claim_id = "b64429edc84647a3974bdc566ddd0e98"
-agent = "Claude f80981d9-5ce8-4998-b377-311a872bb5e0"
-role = "builder"
-base = "d24f2eb1b827a976a28cf0ca03209e067342b951"
-branch = "claude/issue-252-look-step-figure-look"
-scope = [".aco/ahead-of-caller.toml", "AGENTS.md", "README.md", "docs/ARCHITECTURE.md", "docs/VISION.md", "package.json", "scripts/check_packed_tarball.sh", "src/figureLook.ts", "src/look.browser.test.ts", "src/look.ts", "src/lookOptions.ts", "src/lookStep.test.ts", "src/lookStep.ts", "tests/e2e", "tests/figureWatch.ts", "tests/lookNetwork.ts"]
-opened_commit = "7612125ae8b53844ae9e84cb780a43e882745293"
-whole_reason = "One new export: its modules, their tests, the packed-consumer proof and the documents that state it change together."
