@@ -3,6 +3,7 @@ import { armShare, gestureLengthSeconds, type ClipTiming, type Turn } from './ge
 import type { FigureGesture } from './gestures.js';
 import { breathLean, between, createIdleMotion, longestStepSeconds } from './idleMotion.js';
 import type { MouthGoal } from './soundMouth.js';
+import { drawThinkingPose, handAfterSeconds, thinkingBlinkWeight, thinkingPoseNames, thinkingPoses, type PosePreference, type ThinkingPose, type ThinkingPoseName } from './thinkingPoses.js';
 import { silence, type VowelWeights } from './vowelWeights.js';
 
 /**
@@ -17,11 +18,17 @@ import { silence, type VowelWeights } from './vowelWeights.js';
  * size at rest and while listening, `speakingJumpShare` of it while the agent speaks, none while it thinks. Under reduced motion
  * the look-at reaches the goal at once, and there are no jumps and no blink brought forward.
  *
- * The thinking look is the gaze up and to the figure's side, the head's turn, the blink at 0.8 of its idle weight and on its
- * idle schedule, the idle glance suppressed, and the easing rates. The right arm rises with the thinking weight to the hand at
- * the chin, the forearm folding ahead of the upper arm. The listening look is the gaze toward the speaker, the head's larger
- * share of its yaw, the slower yaw and the lean, and a nod every 2.5 to 5 seconds, which `spreadPosture` shares between neck
- * and head. Under reduced motion the pose is reached and left at once, and no nod comes. The speaking look is the five mouth
+ * Each figure has a manner, drawn once from the states' own source of chance: how fast it reacts, how fast it eases into and out of a
+ * state, how large and how frequent its nods are and which thinking poses it prefers. A thought and a turn to a new speaker begin after
+ * a drawn moment, not at the reported frame, and a state that ends before that moment never shows; until then a new speaker leaves the
+ * gaze on the old one. Speaking waits for nothing.
+ *
+ * A thought shows one pose of `thinkingPoses`, drawn anew for it and never the one shown last: the gaze, the head's and trunk's turn,
+ * the blink at `thinkingBlinkWeight` of its idle weight on its idle schedule, and the idle glance suppressed. A pose with the hand
+ * raises the right arm to the chin only once the thought has lasted a drawn time, the forearm folding ahead of the upper arm. The
+ * listening look is the gaze toward the speaker, the head's larger share of its yaw, the slower yaw and the lean, and nods, the first
+ * a drawn time after listening begins, which `spreadPosture` shares between neck and head. Under reduced motion a state shows and
+ * leaves at once, the hand included, and no nod comes. The speaking look is the five mouth
  * weights easing at `easing.mouthRise` up and `easing.mouthFall` down, and the head nodding with the voice by the weights' eased level. A mood the sentence
  * names shows while the agent speaks: its weight eases toward its peak at `easing.moodRise` and away at `easing.moodFall`, the mouth's weights shrink to 0.72 of
  * themselves while any mood is shown, and each mood leans the head, the trunk and the shoulders by its own share of fixed offsets. A
@@ -44,6 +51,8 @@ export type MoodWeights = Readonly<Record<FigureMood, number>>;
 
 /** Where a speaker's centre lies from the canvas's centre, as a share of half the viewport's width to the right and of half its height downward. */
 export interface SpeakerOffset {
+	/** Who it is: the same object for the same speaker, so a moved one is followed and a new one waits for the figure's reaction. */
+	readonly who: object;
 	readonly across: number;
 	readonly down: number;
 }
@@ -68,7 +77,7 @@ export interface FigurePose {
 	readonly mouth: VowelWeights;
 	/** The look-at's angles in degrees. */
 	readonly look: { readonly yaw: number; readonly pitch: number };
-	/** The base pose of the arms, absolute: both lowered at rest, and while the figure thinks the right hand at the chin, by the thinking look's weight less the share of the gesture that plays. */
+	/** The base pose of the arms, absolute: both lowered at rest, and while the figure thinks the right hand at the chin, by the raised hand's weight less the share of the gesture that plays. */
 	readonly arms: Arms;
 	/** What the shoulders add to their rest, a delta: they rise and fall with the breath and take the moods' lean. */
 	readonly shoulders: Shoulders;
@@ -108,12 +117,8 @@ export interface FigureMotion {
 
 type Gaze = { readonly yaw: number; readonly pitch: number };
 
-/** The gaze while thinking, in degrees: up and to the figure's side. */
-export const thinkingGaze: Gaze = { yaw: -18, pitch: 13 };
 /** The gaze at the edge of the half viewport, in degrees: the speaker's offset reaches it at a share of 1 and no further. */
 export const speakerGazeReach: Gaze = { yaw: 40, pitch: 18 };
-/** The head's extra turn at the full thinking look, in radians, and the blink's weight then, as a share of its idle weight. */
-export const thinkingLook = { posture: { yaw: -0.2, pitch: -0.1, roll: 0.16 }, blinkWeight: 0.8 };
 /** The lean at its full weight, in radians: the head's pitch, and the spine's and the chest's each. */
 export const listeningLean = { head: 0.04, trunk: 0.02 };
 /** The look-at's ease, per second: it covers nine tenths of a new goal in about 60 ms, while the head's slowest ease covers a third. */
@@ -122,7 +127,7 @@ const eyeEaseRate = 40;
 const largeGazeShiftDegrees = 18;
 /** The eyes' small jumps while the agent speaks, as a share of their size at rest. */
 const speakingJumpShare = 0.4;
-/** The easing rates per second: the head's gaze yaw and pitch, the thinking look's weight and the lean's, the yaw while listening, the mouth's weights up and down, the mouth's weights when the lips close (at least this fast; a sound that ends before they are closed has them closed by the frame whose step covers what is left of it, or by the next frame where one skips its end) and the voice's level. */
+/** The easing rates per second: the head's gaze yaw and pitch, the thinking pose's and the lean's, the yaw while listening, the mouth's weights up and down, the mouth's weights when the lips close (at least this fast; a sound that ends before they are closed has them closed by the frame whose step covers what is left of it, or by the next frame where one skips its end) and the voice's level. */
 export const easing = { yaw: 7, listeningYaw: 5, pitch: 6, thinking: 4, lean: 3, mouthRise: 38, mouthFall: 22, lipsClose: 80, voiceLevel: 12, moodRise: 9, moodFall: 4 };
 /** The head's nod with the voice: its forward pitch at a full level in radians, and its angular frequency in radians a second. */
 export const voiceNod = { peakRadians: 0.045, radiansPerSecond: 5.1 };
@@ -147,8 +152,19 @@ export const headShare = { yaw: 0.5, listeningYaw: 0.75, pitch: 0.55 };
 /** The look-at turns this many times the gaze plus the eyes' jump, and no further than 90 degrees either way, so a turn never looks over the shoulder. */
 export const lookGain = 2.4;
 export const lookReachDegrees = 90;
-/** The listening nod: a half sine of `durationSeconds` to a forward pitch of `peakRadians`, and the seconds from one nod's start to the next's, drawn from `gapSeconds`. */
-export const nod = { durationSeconds: 0.9, peakRadians: 0.09, gapSeconds: [2.5, 5] as const };
+/** The listening nod: a half sine of `durationSeconds` to a forward pitch of `peakRadians`, the seconds from listening's beginning to the first, drawn from `firstSeconds`, and from one nod's start to the next's, drawn from `gapSeconds`; a figure's manner scales the peak and the gaps. */
+export const nod = { durationSeconds: 0.9, peakRadians: 0.09, firstSeconds: [0.6, 2.4] as const, gapSeconds: [2.5, 5] as const };
+/** The ranges a figure's manner is drawn from. A reaction takes the figure's own seconds and a jitter drawn for each, within 0.1 to 0.7 s together; the rest are factors on the easing rates of the states, the nod's peak and the gaps between nods, and each pose's preference. */
+export const manner = {
+	reactionSeconds: [0.15, 0.65],
+	reactionJitter: [-0.05, 0.05],
+	pace: [0.7, 1.3],
+	nodSize: [0.65, 1.35],
+	nodSpacing: [0.8, 1.2],
+	preference: [0.25, 1.75]
+} as const;
+/** How far short of its moment a time counts as reached, so a sum of steps does not miss it by a rounding error. */
+const reachedSlackSeconds = 1e-9;
 
 const radiansPerDegree = Math.PI / 180;
 
@@ -158,7 +174,7 @@ const radiansPerDegree = Math.PI / 180;
  */
 export const restingArm = { upperArmRoll: 1.38, shoulderRise: 0.012, upperArmSwing: 0.01 };
 const restTurn: Turn = { yaw: 0, pitch: 0, roll: 0 };
-/** The right arm at the full thinking look, the hand at the chin: the angles of the fully raised arm; the arm blends from rest to it in these angles. */
+/** The right arm at the chin, the hand at the chin: the angles of the fully raised arm; the arm blends from rest to it in these angles. */
 const chinArm = { upperArm: { pitch: -0.6, yaw: 0.5, roll: 0.6 }, lowerArm: { pitch: 0, yaw: 2.4, roll: 0 } };
 
 /** The turn `weight` of the way from `from` to `to`, each angle on its own. */
@@ -176,14 +192,14 @@ function forearmFoldShare(armWeight: number): number {
 
 /**
  * The arms' base pose: lowered, the left upper arm swinging with `breathShare`, the breath as a share of its largest lean, and the
- * right arm on its way to the chin by `thinkingWeight`, less `armGiven`, the share of the way back to rest that a gesture takes it.
+ * right arm on its way to the chin by `handWeight`, less `armGiven`, the share of the way back to rest that a gesture takes it.
  * While a gesture plays, the forearm gives way by that share of its own fold, so a wave from the chin rises as the clip lifts it; once
  * no gesture plays, `armGiven` is the arm's return, and the forearm folds ahead on it as on the way up.
  */
-function baseArms(breathShare: number, thinkingWeight: number, armGiven: number, armReturning: boolean): Arms {
+function baseArms(breathShare: number, handWeight: number, armGiven: number, armReturning: boolean): Arms {
 	const restingRightUpperArm: Turn = { yaw: 0, pitch: 0, roll: restingArm.upperArmRoll };
-	const keptWeight = thinkingWeight * (1 - armGiven);
-	const forearmShare = armReturning ? forearmFoldShare(keptWeight) : forearmFoldShare(thinkingWeight) * (1 - armGiven);
+	const keptWeight = handWeight * (1 - armGiven);
+	const forearmShare = armReturning ? forearmFoldShare(keptWeight) : forearmFoldShare(handWeight) * (1 - armGiven);
 	return {
 		leftUpperArm: { yaw: 0, pitch: restingArm.upperArmSwing * breathShare, roll: -restingArm.upperArmRoll },
 		rightUpperArm: blendedTurn(restingRightUpperArm, chinArm.upperArm, keptWeight),
@@ -224,9 +240,9 @@ function gazeToward(speaker: SpeakerOffset): Gaze {
 	return { yaw: clamp(speaker.across, 1) * speakerGazeReach.yaw, pitch: clamp(-speaker.down, 1) * speakerGazeReach.pitch };
 }
 
-/** The gaze the state asks for: the thinking gaze while thinking, else the one toward the speaker, else the idle glance. */
-function gazeFor(thinking: boolean, speaker: SpeakerOffset | null, idleGlance: Gaze): Gaze {
-	if (thinking) return thinkingGaze;
+/** The gaze the state asks for: the thinking pose's while one shows, else the one toward the speaker, else the idle glance. */
+function gazeFor(pose: ThinkingPose | undefined, speaker: SpeakerOffset | null, idleGlance: Gaze): Gaze {
+	if (pose !== undefined) return pose.gaze;
 	return speaker === null ? idleGlance : gazeToward(speaker);
 }
 
@@ -236,34 +252,123 @@ function jumpShare(thinking: boolean, speaking: boolean): number {
 	return speaking ? speakingJumpShare : 1;
 }
 
+/** What a figure does its own way, drawn once. */
+interface Manner {
+	readonly reactionSeconds: number;
+	readonly pace: number;
+	readonly nodSize: number;
+	readonly nodSpacing: number;
+	readonly preference: PosePreference;
+}
+
+function drawManner(random: () => number): Manner {
+	return {
+		reactionSeconds: between(random, manner.reactionSeconds),
+		pace: between(random, manner.pace),
+		nodSize: between(random, manner.nodSize),
+		nodSpacing: between(random, manner.nodSpacing),
+		preference: Object.fromEntries(thinkingPoseNames.map((name) => [name, between(random, manner.preference)])) as PosePreference
+	};
+}
+
+const reached = (seconds: number, moment: number) => seconds >= moment - reachedSlackSeconds;
+
+/** The moment one reaction takes: the figure's own, and a jitter. */
+function drawReaction(random: () => number, { reactionSeconds }: Manner): number {
+	return reactionSeconds + between(random, manner.reactionJitter);
+}
+
+/** The thought that shows: its pose, and whether the hand is up. */
+interface ShownThought {
+	readonly pose: ThinkingPose;
+	readonly handUp: boolean;
+}
+
+interface ThoughtMotion {
+	advance(step: number, thinking: boolean, reducedMotion: boolean): ShownThought | null;
+}
+
+/**
+ * The thoughts: each draws its pose, its moment and the time its hand waits when it begins, and shows from its moment on. A thought
+ * that has shown, or raised the hand, keeps it until it ends. The pose a thought may not take is the one shown last.
+ */
+function createThought(random: () => number, own: Manner): ThoughtMotion {
+	let shownLast: ThinkingPoseName | null = null;
+	let thought: { name: ThinkingPoseName; seconds: number; moment: number; handMoment: number; shown: boolean; handUp: boolean } | null = null;
+	return {
+		advance(step, thinking, reducedMotion) {
+			if (!thinking) {
+				thought = null;
+				return null;
+			}
+			if (thought === null) {
+				const name = drawThinkingPose(random, own.preference, shownLast);
+				thought = { name, seconds: 0, moment: drawReaction(random, own), handMoment: between(random, handAfterSeconds), shown: false, handUp: false };
+			} else {
+				thought.seconds += step;
+			}
+			thought.shown ||= reducedMotion || reached(thought.seconds, thought.moment);
+			if (!thought.shown) return null;
+			shownLast = thought.name;
+			const pose = thinkingPoses[thought.name];
+			thought.handUp ||= pose.hand && (reducedMotion || reached(thought.seconds, thought.handMoment));
+			return { pose, handUp: thought.handUp };
+		}
+	};
+}
+
+interface AttentionMotion {
+	advance(step: number, speaker: SpeakerOffset | null, reducedMotion: boolean): SpeakerOffset | null;
+}
+
+/** Whom the figure turns to: a new speaker after its moment, the old one, where it last was, until then, and nobody as soon as nobody speaks. */
+function createAttention(random: () => number, own: Manner): AttentionMotion {
+	let attended: SpeakerOffset | null = null;
+	let waiting: { who: object; seconds: number; moment: number } | null = null;
+	return {
+		advance(step, speaker, reducedMotion) {
+			if (speaker === null || speaker.who === attended?.who) {
+				waiting = null;
+				attended = speaker;
+				return attended;
+			}
+			if (waiting?.who === speaker.who) waiting.seconds += step;
+			else waiting = { who: speaker.who, seconds: 0, moment: drawReaction(random, own) };
+			if (reducedMotion || reached(waiting.seconds, waiting.moment)) attended = speaker;
+			return attended;
+		}
+	};
+}
+
 /** The nod's forward pitch for the step just taken, in radians: zero when no nod is under way. */
 interface NodMotion {
 	advance(step: number, listening: boolean, reducedMotion: boolean): number;
 }
 
 /**
- * The listening nod: the first comes at the first frame the figure listens, each next one a gap from the last
- * one's start, and listening that ends cuts a nod under way. The clock runs through every step, so the gaps stay on one timeline.
+ * The listening nod: the first a drawn time after listening begins, each next one a gap from the last one's start, and listening that
+ * ends cuts a nod under way.
  */
-function createNod(random: () => number): NodMotion {
+function createNod(random: () => number, { nodSize, nodSpacing }: Manner): NodMotion {
 	let clock = 0;
-	let nextStart = 0;
+	let nextStart: number | null = null;
 	let startedAt: number | null = null;
-	const gapSeconds = () => between(random, nod.gapSeconds);
 	return {
 		advance(step, listening, reducedMotion) {
 			clock += step;
 			if (!listening || reducedMotion) {
+				nextStart = null;
 				startedAt = null;
 				return 0;
 			}
-			if (clock > nextStart) {
+			nextStart ??= clock + between(random, nod.firstSeconds);
+			if (reached(clock, nextStart)) {
 				startedAt = clock;
-				nextStart = clock + gapSeconds();
+				nextStart = clock + between(random, nod.gapSeconds) * nodSpacing;
 			}
 			if (startedAt === null) return 0;
 			const age = clock - startedAt;
-			return age < nod.durationSeconds ? Math.sin((age / nod.durationSeconds) * Math.PI) * nod.peakRadians : 0;
+			return age < nod.durationSeconds ? Math.sin((age / nod.durationSeconds) * Math.PI) * nod.peakRadians * nodSize : 0;
 		}
 	};
 }
@@ -391,20 +496,27 @@ function createGestureMotion(clipOf: ClipOf): GestureMotion {
 
 /** The eased gaze for the head and the eyes, reporting a large shift of its goal so the idle layer can bring a blink forward. */
 interface GazeMotion {
-	advance(goal: Gaze, listening: boolean, step: number, reducedMotion: boolean): { readonly head: Gaze; readonly eyes: Gaze };
+	advance(goal: Gaze, state: 'listening' | 'thinking' | null, step: number, reducedMotion: boolean): { readonly head: Gaze; readonly eyes: Gaze };
 }
 
-function createGazeMotion(onLargeShift: () => void): GazeMotion {
+/** The head eases at the figure's `pace` into a state and out of it, until the idle glance moves on; an idle glance eases at the plain rates. */
+function createGazeMotion(pace: number, onLargeShift: () => void): GazeMotion {
 	let head: Gaze = { yaw: 0, pitch: 0 };
 	let eyes: Gaze = { yaw: 0, pitch: 0 };
 	let previousGoal: Gaze = head;
+	let inState = false;
+	let paced = false;
 	return {
-		advance(goal, listening, step, reducedMotion) {
+		advance(goal, state, step, reducedMotion) {
+			const moved = goal.yaw !== previousGoal.yaw || goal.pitch !== previousGoal.pitch;
 			if (!reducedMotion && Math.hypot(goal.yaw - previousGoal.yaw, goal.pitch - previousGoal.pitch) > largeGazeShiftDegrees) onLargeShift();
 			previousGoal = goal;
+			paced = state !== null || (paced && (inState || !moved));
+			inState = state !== null;
+			const share = paced ? pace : 1;
 			head = {
-				yaw: easeToward(head.yaw, goal.yaw, listening ? easing.listeningYaw : easing.yaw, step, reducedMotion),
-				pitch: easeToward(head.pitch, goal.pitch, easing.pitch, step, reducedMotion)
+				yaw: easeToward(head.yaw, goal.yaw, share * (state === 'listening' ? easing.listeningYaw : easing.yaw), step, reducedMotion),
+				pitch: easeToward(head.pitch, goal.pitch, share * easing.pitch, step, reducedMotion)
 			};
 			eyes = { yaw: easeToward(eyes.yaw, goal.yaw, eyeEaseRate, step, reducedMotion), pitch: easeToward(eyes.pitch, goal.pitch, eyeEaseRate, step, reducedMotion) };
 			return { head, eyes };
@@ -412,15 +524,20 @@ function createGazeMotion(onLargeShift: () => void): GazeMotion {
 	};
 }
 
-/** The motion for one figure; `clipOf` names the clip a gesture starts with. */
-export function createFigureMotion(random: () => number, clipOf: ClipOf): FigureMotion {
-	const idle = createIdleMotion(random);
-	const nodding = createNod(random);
+/** The motion for one figure; `idleRandom` is the idle life's source of chance, `stateRandom` that of the manner and the states, so what a state draws never moves the idle life; `clipOf` names the clip a gesture starts with. */
+export function createFigureMotion(idleRandom: () => number, stateRandom: () => number, clipOf: ClipOf): FigureMotion {
+	const idle = createIdleMotion(idleRandom);
+	const own = drawManner(stateRandom);
+	const thoughts = createThought(stateRandom, own);
+	const attention = createAttention(stateRandom, own);
+	const nodding = createNod(stateRandom, own);
 	const mouthMotion = createMouth();
 	const moodMotion = createMood();
 	const gestureMotion = createGestureMotion(clipOf);
-	const gazeMotion = createGazeMotion(idle.blinkWithGazeShift);
-	let thinkingWeight = 0;
+	const gazeMotion = createGazeMotion(own.pace, idle.blinkWithGazeShift);
+	let thoughtTurn: Turn = restTurn;
+	let thoughtLean = 0;
+	let handWeight = 0;
 	let leanWeight = 0;
 	let armGiven = 0;
 
@@ -429,41 +546,42 @@ export function createFigureMotion(random: () => number, clipOf: ClipOf): Figure
 		advance(facts, elapsedSeconds, reducedMotion, speaker, mouth) {
 			const step = Math.min(elapsedSeconds, longestStepSeconds);
 			const base = idle.advance(elapsedSeconds, reducedMotion);
-			const ease = (value: number, goal: number, rate: number) => easeToward(value, goal, rate, step, reducedMotion);
-			const thinking = facts.thinking && !facts.speaking;
-			const heard = facts.speaking || thinking ? null : speaker;
+			const ease = (value: number, goal: number, rate: number) => easeToward(value, goal, rate * own.pace, step, reducedMotion);
+			const thought = thoughts.advance(step, facts.thinking && !facts.speaking, reducedMotion);
+			const attended = attention.advance(step, speaker, reducedMotion);
+			const heard = facts.speaking || thought !== null ? null : attended;
 			const listening = heard !== null;
 			const nodPitch = nodding.advance(step, listening, reducedMotion);
 			const voice = mouthMotion.advance(step, facts.speaking ? mouth : null, reducedMotion);
 			const mood = moodMotion.advance(step, facts.speaking ? facts.mood : undefined, reducedMotion);
 			const moodShown = moods.some((name) => mood.weights[name] > mouthUnderMood.shownAbove);
-			const gaze = gazeMotion.advance(gazeFor(thinking, heard, base.glance), listening, step, reducedMotion);
-			const jump = jumpShare(thinking, facts.speaking);
+			const state = thought !== null ? 'thinking' : listening ? 'listening' : null;
+			const gaze = gazeMotion.advance(gazeFor(thought?.pose, heard, base.glance), state, step, reducedMotion);
+			const jump = jumpShare(thought !== null, facts.speaking);
 			const breathShare = base.breath / breathLean;
-			thinkingWeight = ease(thinkingWeight, thinking ? 1 : 0, easing.thinking);
+			const turnGoal = thought?.pose.posture ?? restTurn;
+			thoughtTurn = { yaw: ease(thoughtTurn.yaw, turnGoal.yaw, easing.thinking), pitch: ease(thoughtTurn.pitch, turnGoal.pitch, easing.thinking), roll: ease(thoughtTurn.roll, turnGoal.roll, easing.thinking) };
+			thoughtLean = ease(thoughtLean, thought?.pose.trunkLean ?? 0, easing.thinking);
+			handWeight = ease(handWeight, thought?.handUp ? 1 : 0, easing.thinking);
 			leanWeight = ease(leanWeight, listening ? 1 : 0, easing.lean);
 			const gesture = gestureMotion.advance(step, reducedMotion);
-			// The share a gesture took from the chin returns at the thinking look's rate when none plays, also once the page lifts reduced motion mid-return, not in one frame.
+			// The share a gesture took from the chin returns at the thinking rate when none plays, also once the page lifts reduced motion mid-return, not in one frame.
 			armGiven = gesture === null ? easeToward(armGiven, 0, easing.thinking, step, false) : armShare(gesture.clip, gesture.seconds);
 			return {
-				blink: thinking ? base.blink * thinkingLook.blinkWeight : base.blink,
+				blink: thought !== null ? base.blink * thinkingBlinkWeight : base.blink,
 				breath: base.breath,
 				head: {
 					yaw: gaze.head.yaw * radiansPerDegree * (listening ? headShare.listeningYaw : headShare.yaw) + base.sway.yaw,
 					pitch: -gaze.head.pitch * radiansPerDegree * headShare.pitch + leanWeight * listeningLean.head + base.sway.pitch + voice.headPitch,
 					roll: base.sway.roll
 				},
-				posture: {
-					yaw: thinkingWeight * thinkingLook.posture.yaw,
-					pitch: thinkingWeight * thinkingLook.posture.pitch + nodPitch + mood.head,
-					roll: thinkingWeight * thinkingLook.posture.roll + mood.roll
-				},
-				trunkLean: leanWeight * listeningLean.trunk,
+				posture: { yaw: thoughtTurn.yaw, pitch: thoughtTurn.pitch + nodPitch + mood.head, roll: thoughtTurn.roll + mood.roll },
+				trunkLean: leanWeight * listeningLean.trunk + thoughtLean,
 				mood: mood.weights,
 				moodTrunk: { spine: mood.chest * trunkShare.spine, chest: mood.chest * trunkShare.chest },
 				mouth: moodShown ? scaled(voice.weights, mouthUnderMood.factor) : voice.weights,
 				look: { yaw: clamp(gaze.eyes.yaw * lookGain + jump * base.eyes.yaw, lookReachDegrees), pitch: clamp(gaze.eyes.pitch * lookGain + jump * base.eyes.pitch, lookReachDegrees) },
-				arms: baseArms(breathShare, thinkingWeight, armGiven, gesture === null),
+				arms: baseArms(breathShare, handWeight, armGiven, gesture === null),
 				shoulders: shoulderDeltas(breathShare, mood.shoulder * shoulderShare),
 				gesture
 			};

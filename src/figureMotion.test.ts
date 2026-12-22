@@ -1,13 +1,14 @@
 import { describe, expect, it } from 'vitest';
 import { figureMood, mouthShape, type FigureMood, type MouthShape } from './expressions.js';
 import { eyeJumpReach } from './idleMotion.js';
-import { createFigureMotion, easing, headShare, listeningLean, lookGain, lookReachDegrees, mouthUnderMood, nod as listeningNod, speakerGazeReach, spreadPosture, thinkingLook, turnShare, voiceNod, type FigureFacts, type FigurePose } from './figureMotion.js';
-import { atSecond, frameSeconds, idle, ownClip, seededRandom, seed, speaking, speakerLeft, thinking, thinkingAndSpeaking, thinkingHead, thinkingLookAtTurn, lookAtTurn, speakerHalfwayGaze, speakerLeftLookYaw, watch } from '../tests/figureMotionWatch.js';
+import { createFigureMotion, easing, manner, headShare, listeningLean, lookGain, lookReachDegrees, mouthUnderMood, nod as listeningNod, speakerGazeReach, spreadPosture, turnShare, voiceNod, type FigureFacts, type FigurePose } from './figureMotion.js';
+import { atSecond, frameSeconds, handFrames, idle, middling, motionOf, ownClip, reactionFrames, seededRandom, speakerAt, speaking, speakerLeft, thinking, thinkingAndSpeaking, thinkingHead, thinkingLookAtTurn, lookAtTurn, speakerHalfwayGaze, speakerLeftLookYaw, watch } from '../tests/figureMotionWatch.js';
+import { thinkingBlinkWeight, thinkingPoses, type ThinkingPoseName } from './thinkingPoses.js';
 import type { MouthGoal } from './soundMouth.js';
 import type { VowelWeights } from './vowelWeights.js';
 
 /** The turn the thinking look adds to the head, from the picture, in radians. */
-const thinkingPosture = thinkingLook.posture;
+const thinkingPosture = thinkingPoses.chin.posture;
 /** The idle glance reaches 14 degrees of yaw and the look-at turns lookGain times the gaze, so no glance looks further than this. */
 const widestIdleLookYaw = 14 * lookGain;
 
@@ -47,7 +48,7 @@ describe('the figure motion', () => {
 
 		[0.25, 0.5, 1].forEach((seconds) => {
 			const share = 1 - Math.exp(-easing.thinking * seconds);
-			const { posture } = poses[atSecond(seconds)]!;
+			const { posture } = poses[reactionFrames + atSecond(seconds)]!;
 			expect(posture.yaw).toBeCloseTo(thinkingPosture.yaw * share, 3);
 			expect(posture.pitch).toBeCloseTo(thinkingPosture.pitch * share, 3);
 			expect(posture.roll).toBeCloseTo(thinkingPosture.roll * share, 3);
@@ -66,11 +67,11 @@ describe('the figure motion', () => {
 	});
 
 	it('eases the head toward the thinking gaze at the yaw rate and does not jump to it, a share of 1 - e^(-rate t) after t seconds', () => {
-		const resting = watch(100, () => idle);
-		const poses = watch(100, () => thinking);
+		const resting = watch(200, () => idle);
+		const poses = watch(200, () => thinking);
 
 		[0.01, 0.25, 0.5, 1].forEach((seconds) => {
-			const frame = atSecond(seconds);
+			const frame = reactionFrames + atSecond(seconds);
 			expect(poses[frame]!.head.yaw - resting[frame]!.head.yaw).toBeCloseTo(thinkingHead.yaw * (1 - Math.exp(-easing.yaw * seconds)), 6);
 		});
 	});
@@ -100,7 +101,7 @@ describe('the figure motion', () => {
 		const thought = watch(6000, () => thinking);
 
 		expect(idling.some((pose) => pose.blink > 0.9)).toBe(true);
-		thought.forEach((pose, frame) => expect(pose.blink).toBeCloseTo(idling[frame]!.blink * thinkingLook.blinkWeight, 9));
+		thought.forEach((pose, frame) => expect(pose.blink).toBeCloseTo(idling[frame]!.blink * thinkingBlinkWeight, 9));
 	});
 
 	it('reaches the thinking pose at once under reduced motion, holds it, and leaves it at once', () => {
@@ -135,15 +136,15 @@ describe('the figure motion', () => {
 
 	it('does not restart the ease when the same fact is given again', () => {
 		const given = watch(200, () => thinking);
-		const motion = createFigureMotion(seededRandom(seed), ownClip);
+		const motion = motionOf();
 		const again = Array.from({ length: 200 }, () => motion.advance(thinking, frameSeconds, false, null, null));
 
 		expect(again).toEqual(given);
 	});
 
 	it('counts a step longer than a tenth of a second as a tenth, so a page that was hidden does not jump', () => {
-		const stepped = createFigureMotion(seededRandom(seed), ownClip);
-		const returned = createFigureMotion(seededRandom(seed), ownClip);
+		const stepped = motionOf();
+		const returned = motionOf();
 
 		expect(returned.advance(thinking, 30, false, null, null)).toEqual(stepped.advance(thinking, 0.1, false, null, null));
 	});
@@ -165,12 +166,12 @@ describe('the figure motion', () => {
 
 describe('the figure motion while someone speaks', () => {
 	it.each([
-		['left', { across: -0.5, down: 0 }, { yaw: lookAtTurn(-speakerHalfwayGaze.yaw), pitch: 0 }],
-		['right', { across: 0.25, down: 0 }, { yaw: lookAtTurn(0.25 * speakerGazeReach.yaw), pitch: 0 }],
-		['above', { across: 0, down: -0.5 }, { yaw: 0, pitch: lookAtTurn(speakerHalfwayGaze.pitch) }],
-		['below', { across: 0, down: 0.25 }, { yaw: 0, pitch: lookAtTurn(-0.25 * speakerGazeReach.pitch) }],
-		['beyond the clamp to the right and below', { across: 7, down: 3 }, { yaw: lookReachDegrees, pitch: lookAtTurn(-speakerGazeReach.pitch) }],
-		['beyond the clamp to the left and above', { across: -2, down: -9 }, { yaw: -lookReachDegrees, pitch: lookAtTurn(speakerGazeReach.pitch) }]
+		['left', speakerAt(-0.5, 0), { yaw: lookAtTurn(-speakerHalfwayGaze.yaw), pitch: 0 }],
+		['right', speakerAt(0.25, 0), { yaw: lookAtTurn(0.25 * speakerGazeReach.yaw), pitch: 0 }],
+		['above', speakerAt(0, -0.5), { yaw: 0, pitch: lookAtTurn(speakerHalfwayGaze.pitch) }],
+		['below', speakerAt(0, 0.25), { yaw: 0, pitch: lookAtTurn(-0.25 * speakerGazeReach.pitch) }],
+		['beyond the clamp to the right and below', speakerAt(7, 3), { yaw: lookReachDegrees, pitch: lookAtTurn(-speakerGazeReach.pitch) }],
+		['beyond the clamp to the left and above', speakerAt(-2, -9), { yaw: -lookReachDegrees, pitch: lookAtTurn(speakerGazeReach.pitch) }]
 	])('turns the gaze toward a speaker %s by the gaze reach for the whole half viewport, and the look-at lookGain times that up to 90 degrees', (_, speaker, look) => {
 		const { look: settled } = watch(10, () => idle, true, () => speaker).at(-1)!;
 
@@ -179,7 +180,7 @@ describe('the figure motion while someone speaks', () => {
 	});
 
 	it('turns the head by the listening share of the gaze\'s yaw and the pitch share of its pitch, with the sway at rest', () => {
-		const { head } = watch(10, () => idle, true, () => ({ across: -0.5, down: -0.5 })).at(-1)!;
+		const { head } = watch(10, () => idle, true, () => (speakerAt(-0.5, -0.5))).at(-1)!;
 
 		expect(head.yaw).toBeCloseTo((-speakerHalfwayGaze.yaw * Math.PI * headShare.listeningYaw) / 180, 9);
 		expect(head.pitch).toBeCloseTo((-speakerHalfwayGaze.pitch * Math.PI * headShare.pitch) / 180 + listeningLean.head, 9);
@@ -190,17 +191,17 @@ describe('the figure motion while someone speaks', () => {
 		const resting = watch(300, () => idle);
 
 		[0.25, 0.5, 1].forEach((seconds) => {
-			const frame = atSecond(seconds);
+			const frame = reactionFrames + atSecond(seconds);
 			expect(resting[frame]!.look.yaw).toBeLessThanOrEqual(eyeJumpReach.yaw);
 			expect(poses[frame]!.head.yaw - resting[frame]!.head.yaw).toBeCloseTo((-speakerHalfwayGaze.yaw * Math.PI * headShare.listeningYaw * (1 - Math.exp(-easing.listeningYaw * seconds))) / 180, 6);
 		});
 	});
 
 	it('eases the head\'s pitch toward the speaker at the pitch rate as it does for any gaze, under the lean', () => {
-		const poses = watch(100, () => idle, false, () => ({ across: 0, down: -0.5 }));
+		const poses = watch(100, () => idle, false, () => (speakerAt(0, -0.5)));
 		const resting = watch(100, () => idle);
 		const seconds = 0.5;
-		const frame = atSecond(seconds);
+		const frame = reactionFrames + atSecond(seconds);
 		const lean = listeningLean.head * (1 - Math.exp(-easing.lean * seconds));
 
 		expect(poses[frame]!.head.pitch - resting[frame]!.head.pitch - lean).toBeCloseTo((-speakerHalfwayGaze.pitch * Math.PI * headShare.pitch * (1 - Math.exp(-easing.pitch * seconds))) / 180, 6);
@@ -214,7 +215,7 @@ describe('the figure motion while someone speaks', () => {
 		expect(leaning[0]!.trunkLean).toBeCloseTo(listeningLean.trunk, 9);
 		expect(leaning[0]!.head.pitch).toBeCloseTo(listeningLean.head, 9);
 		[0.25, 0.5, 1].forEach((seconds) => {
-			const frame = atSecond(seconds);
+			const frame = reactionFrames + atSecond(seconds);
 			const share = 1 - Math.exp(-easing.lean * seconds);
 			expect(eased[frame]!.trunkLean).toBeCloseTo(listeningLean.trunk * share, 9);
 			expect(eased[frame]!.head.pitch - resting[frame]!.head.pitch).toBeCloseTo(listeningLean.head * share, 9);
@@ -266,14 +267,16 @@ describe('the figure motion while someone speaks', () => {
 	});
 
 	it('follows a speaker that moves, at the same easing, with no restart', () => {
-		const poses = watch(400, () => idle, false, (frame) => (frame < 200 ? speakerLeft : { across: 0.5, down: 0 }));
-		const fixedRight = watch(400, () => idle, false, () => ({ across: 0.5, down: 0 }));
+		const movedAt = 600;
+		const poses = watch(movedAt + 200, () => idle, false, (frame) => (frame < movedAt ? speakerLeft : speakerAt(0.5, 0)));
+		const fixedRight = watch(movedAt + 200, () => idle, false, () => speakerAt(0.5, 0));
+		const aSecondAfter = movedAt + atSecond(1);
 
-		expect(poses[atSecond(3)]!.head.yaw - fixedRight[atSecond(3)]!.head.yaw).toBeCloseTo((headShare.listeningYaw * Math.PI * (-speakerGazeReach.yaw * Math.exp(-easing.listeningYaw * 1))) / 180, 6);
+		expect(poses[aSecondAfter]!.head.yaw - fixedRight[aSecondAfter]!.head.yaw).toBeCloseTo((headShare.listeningYaw * Math.PI * (-speakerGazeReach.yaw * Math.exp(-easing.listeningYaw * 1))) / 180, 6);
 	});
 
 	it('reaches the turn and the lean at once under reduced motion, holds them, follows a moved speaker at once and leaves at once', () => {
-		const poses = watch(40, () => idle, true, (frame) => (frame < 10 ? null : frame < 20 ? speakerLeft : frame < 30 ? { across: 0.5, down: 0.5 } : null));
+		const poses = watch(40, () => idle, true, (frame) => (frame < 10 ? null : frame < 20 ? speakerLeft : frame < 30 ? speakerAt(0.5, 0.5) : null));
 
 		expect(poses[9]!.look.yaw).toBe(0);
 		expect(poses[9]!.trunkLean).toBe(0);
@@ -292,16 +295,17 @@ describe('the figure motion while someone speaks', () => {
 
 	it('does not restart the ease when the same speaker is given again', () => {
 		const given = watch(200, () => idle, false, () => speakerLeft);
-		const motion = createFigureMotion(seededRandom(seed), ownClip);
-		const again = Array.from({ length: 200 }, () => motion.advance(idle, frameSeconds, false, { across: -0.5, down: 0 }, null));
+		const motion = motionOf();
+		const again = Array.from({ length: 200 }, () => motion.advance(idle, frameSeconds, false, speakerAt(-0.5, 0), null));
 
 		expect(again).toEqual(given);
 	});
 
-	it('nods at gaps within the nod gap range while it listens, the first at the first frame it listens', () => {
+	it('nods a drawn time after listening begins and then at gaps within the nod gap range', () => {
 		const starts = nodStartsOf(pitchesOf(watch(6000, () => idle, false, () => speakerLeft)));
 
-		expect(starts[0]).toBeCloseTo(2 * frameSeconds, 9);
+		expect(starts[0]).toBeGreaterThan(reactionFrames * frameSeconds + listeningNod.firstSeconds[0]);
+		expect(starts[0]).toBeLessThan(reactionFrames * frameSeconds + listeningNod.firstSeconds[1] + 3 * frameSeconds);
 		const gaps = starts.slice(1).map((start, index) => start - starts[index]!);
 		expect(gaps.length).toBeGreaterThan(10);
 		gaps.forEach((gap) => {
@@ -311,7 +315,7 @@ describe('the figure motion while someone speaks', () => {
 	});
 
 	it('holds each nod for its duration, its forward pitch a half sine peaking at its peak in the middle', () => {
-		const pitches = pitchesOf(watch(300, () => idle, false, () => speakerLeft));
+		const pitches = pitchesOf(watch(600, () => idle, false, () => speakerLeft));
 		const begin = pitches.findIndex((pitch) => pitch > 0);
 		const end = pitches.indexOf(0, begin);
 		const nod = pitches.slice(begin, end);
@@ -324,7 +328,7 @@ describe('the figure motion while someone speaks', () => {
 	});
 
 	it('gives the neck its share of a nod and the head the rest, and the head all of it where the model has no neck', () => {
-		const peak = watch(300, () => idle, false, () => speakerLeft).reduce((highest, pose) => (pose.posture.pitch > highest.posture.pitch ? pose : highest));
+		const peak = watch(600, () => idle, false, () => speakerLeft).reduce((highest, pose) => (pose.posture.pitch > highest.posture.pitch ? pose : highest));
 
 		expect(spreadPosture(peak.posture, { neck: true, chest: true }).neck.pitch).toBeCloseTo(turnShare.neck * listeningNod.peakRadians, 4);
 		expect(spreadPosture(peak.posture, { neck: true, chest: true }).head.pitch).toBeCloseTo((1 - turnShare.neck) * listeningNod.peakRadians, 4);
@@ -347,21 +351,128 @@ describe('the figure motion while someone speaks', () => {
 	});
 
 	it('cuts a nod under way when listening ends, and does not resume it when listening comes back', () => {
-		const pitches = pitchesOf(watch(400, () => idle, false, (frame) => (frame < 30 || frame >= 40 ? speakerLeft : null)));
+		const begin = pitchesOf(watch(600, () => idle, false, () => speakerLeft)).findIndex((pitch) => pitch > 0);
+		const cut = begin + 20;
+		const pitches = pitchesOf(watch(cut + 200, () => idle, false, (frame) => (frame < cut || frame >= cut + 10 ? speakerLeft : null)));
 
-		expect(pitches[29]!).toBeGreaterThan(0);
-		expect(pitches.slice(30, 40)).toEqual(new Array(10).fill(0));
-		expect(pitches.slice(40, 250)).toEqual(new Array(210).fill(0));
+		expect(pitches[cut - 1]!).toBeGreaterThan(0);
+		expect(pitches.slice(cut, cut + 10)).toEqual(new Array(10).fill(0));
+		expect(pitches.slice(cut + 10, cut + 10 + reactionFrames + Math.round(listeningNod.firstSeconds[0] / frameSeconds)).every((pitch) => pitch === 0)).toBe(true);
 	});
 
 	it.each([
-		['shortest', 0, listeningNod.gapSeconds[0]],
-		['longest', 0.999999, listeningNod.gapSeconds[1]]
+		['shortest', 0, listeningNod.gapSeconds[0] * manner.nodSpacing[0]],
+		['longest', 0.999999, listeningNod.gapSeconds[1] * manner.nodSpacing[1]]
 	])('takes the gap between nods from the source of chance: a source giving the %s gap', (_name, share, gap) => {
-		const motion = createFigureMotion(() => share, ownClip);
+		const motion = createFigureMotion(() => share, () => share, ownClip);
 		const starts = nodStartsOf(Array.from({ length: 6000 }, () => motion.advance(idle, frameSeconds, false, speakerLeft, null).posture.pitch));
 
 		expect(starts[1]! - starts[0]!).toBeCloseTo(gap, 1);
+	});
+});
+
+describe('figures that differ in manner', () => {
+	const figures = [1, 2, 3, 4, 5];
+	const facts = (frame: number) => (frame < 600 ? thinking : idle);
+	const run = (figure: number) => watch(1200, facts, false, () => null, () => null, seededRandom(figure));
+	const poseNames = Object.keys(thinkingPoses) as ThinkingPoseName[];
+	/** The pose a figure settled into, told by where the look-at rests. */
+	const poseOf = (pose: FigurePose) => poseNames.find((name) => Math.abs(pose.look.yaw - lookAtTurn(thinkingPoses[name].gaze.yaw)) < 0.5 && Math.abs(pose.look.pitch - lookAtTurn(thinkingPoses[name].gaze.pitch)) < 0.5);
+	const onsetOf = (poses: FigurePose[]) => poses.findIndex((pose) => pose.posture.yaw !== 0);
+
+	it('start to think at different moments, in different poses, and nod first at different times, given the same facts', () => {
+		const runs = figures.map(run);
+		const onsets = runs.map(onsetOf);
+		const firstNods = figures.map((figure) => nodStartsOf(pitchesOf(watch(600, () => idle, false, () => speakerLeft, () => null, seededRandom(figure))))[0]!);
+
+		expect(new Set(onsets).size).toBeGreaterThanOrEqual(figures.length - 1);
+		expect(Math.max(...onsets) - Math.min(...onsets)).toBeGreaterThan(15);
+		onsets.forEach((onset) => {
+			expect(onset).toBeGreaterThanOrEqual(10);
+			expect(onset).toBeLessThanOrEqual(71);
+		});
+		expect(new Set(runs.map((poses) => poseOf(poses[500]!))).size).toBeGreaterThanOrEqual(3);
+		expect(Math.max(...firstNods) - Math.min(...firstNods)).toBeGreaterThan(0.3);
+	});
+
+	it('do the same for the same source', () => {
+		expect(run(3)).toEqual(run(3));
+	});
+
+	it('take another pose for the next thought than for the last one', () => {
+		figures.forEach((figure) => {
+			const poses = watch(4000, (frame) => (frame % 800 < 500 ? thinking : idle), false, () => null, () => null, seededRandom(figure));
+			const shown = [400, 1200, 2000, 2800, 3600].map((frame) => poseOf(poses[frame]!));
+
+			shown.slice(1).forEach((name, index) => expect(name).not.toBe(shown[index]));
+			expect(shown).not.toContain(undefined);
+		});
+	});
+
+	it('nod higher or lower by their manner', () => {
+		const peaks = figures.map((figure) => Math.max(...pitchesOf(watch(600, () => idle, false, () => speakerLeft, () => null, seededRandom(figure)))));
+
+		expect(Math.max(...peaks) - Math.min(...peaks)).toBeGreaterThan(0.01);
+	});
+});
+
+describe('the figure motion before a state has waited its reaction', () => {
+	const restingRightArm = () => watch(1, () => idle, true)[0]!.arms.rightUpperArm;
+
+	it('lifts no arm in a thought shorter than the hand waits', () => {
+		const poses = watch(400, (frame) => (frame < handFrames - 10 ? thinking : idle));
+
+		expect(poses.some((pose) => pose.posture.roll !== 0)).toBe(true);
+		poses.forEach((pose) => expect(pose.arms.rightUpperArm).toEqual(restingRightArm()));
+	});
+
+	it.each([
+		['a thought', (frame: number) => (frame < reactionFrames ? thinking : idle), () => null],
+		['a speaker', () => idle, (frame: number) => (frame < reactionFrames ? speakerLeft : null)]
+	])('never shows %s that ends within its reaction time', (_, factsAt, speakerAtFrame) => {
+		const poses = watch(400, factsAt, false, speakerAtFrame);
+
+		expect(poses).toEqual(watch(400, () => idle));
+	});
+
+	it('speaks from the frame the agent speaks, though a thought was on its way', () => {
+		const aa: VowelWeights = { aa: 1, ih: 0, ou: 0, ee: 0, oh: 0 };
+		const poses = watch(20, (frame) => (frame < 10 ? thinking : speaking), false, () => null, () => aa);
+
+		expect(poses[9]!.mouth.aa).toBe(0);
+		expect(poses[10]!.mouth.aa).toBeGreaterThan(0.2);
+	});
+
+	it('keeps looking at the old speaker until the new one has waited, then turns to it', () => {
+		const other = speakerAt(0.5, 0, {});
+		const poses = watch(400, () => idle, false, (frame) => (frame < 200 ? speakerLeft : other));
+
+		expect(poses[200 + reactionFrames - 1]!.look.yaw).toBeCloseTo(poses[199]!.look.yaw, -1);
+		expect(poses[200 + reactionFrames - 1]!.trunkLean).toBeGreaterThan(poses[199]!.trunkLean - 1e-9);
+		expect(poses.at(-1)!.look.yaw).toBeCloseTo(-speakerLeftLookYaw, -1);
+	});
+
+	it('takes a thought that begins again while the last one eases out without a jump', () => {
+		const broken = watch(900, (frame) => (frame < 300 || frame >= 330 ? thinking : idle));
+		const whole = watch(900, () => thinking);
+		const largestStep = (poses: FigurePose[], value: (pose: FigurePose) => number) => Math.max(...poses.slice(1).map((pose, index) => Math.abs(value(pose) - value(poses[index]!))));
+
+		// The next pose lies farther from the one eased out of than from rest, so its steps may be up to twice a thought's own.
+		[(pose: FigurePose) => pose.posture.yaw, (pose: FigurePose) => pose.posture.roll, (pose: FigurePose) => pose.arms.rightLowerArm.yaw].forEach((value) => expect(largestStep(broken, value)).toBeLessThan(2 * largestStep(whole, value)));
+	});
+
+	it('shows a pose, the hand with it, and leaves it at once under reduced motion', () => {
+		const poses = watch(30, (frame) => (frame < 10 ? thinking : idle), true);
+
+		expect(poses[0]!.arms.rightUpperArm).not.toEqual(restingRightArm());
+		expect(poses[10]!.arms.rightUpperArm).toEqual(restingRightArm());
+	});
+
+	it('keeps the hand up through a thought when the page lifts reduced motion', () => {
+		const motion = motionOf(middling);
+		const poses = Array.from({ length: 50 }, (_, frame) => motion.advance(thinking, frameSeconds, frame < 10, null, null));
+
+		expect(poses.at(-1)!.arms.rightUpperArm.pitch).toBeCloseTo(poses[9]!.arms.rightUpperArm.pitch, 6);
 	});
 });
 
@@ -460,7 +571,7 @@ describe('the figure motion while the agent speaks', () => {
 	});
 
 	it('has the lips closed in the next frame even where it arrives after the sound ended, and gives the next goal the frame after', () => {
-		const motion = createFigureMotion(seededRandom(seed), ownClip);
+		const motion = motionOf();
 		const frame = (goal: MouthGoal | null, step: number) => motion.advance(speaking, step, false, null, goal);
 		for (let held = 0; held < 100; held++) frame(only(mouthShape.aa), frameSeconds);
 
@@ -477,7 +588,7 @@ describe('the figure motion while the agent speaks', () => {
 		['the analyser\'s weights', only(mouthShape.ee), 1 - Math.exp(-easing.mouthRise * 0.035)],
 		['no goal at all', null, 0]
 	])('eases from the open mouth at its own rates for %s in the frame after a closing one that left time', (_name, goal, risen) => {
-		const motion = createFigureMotion(seededRandom(seed), ownClip);
+		const motion = motionOf();
 		for (let held = 0; held < 100; held++) motion.advance(speaking, frameSeconds, false, null, only(mouthShape.aa));
 		const closing = motion.advance(speaking, frameSeconds, false, null, { ...stillMouth, lipsClosed: true, closeWithinSeconds: 0.025 });
 		const late = motion.advance(speaking, 0.035, false, null, goal);

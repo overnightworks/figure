@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { frameSeconds, idle, ownClip, seed, seededRandom, speaking, thinking } from '../tests/figureMotionWatch.js';
+import { frameSeconds, idle, middling, motionOf, seed, seededRandom, speaking, thinking } from '../tests/figureMotionWatch.js';
 import { gestureClips, gestureLengthSeconds, type ClipTiming } from './gestureClips.js';
 import { createFigureMotion, type FigureFacts, type FigurePose, type GesturePlay } from './figureMotion.js';
 import { figureGesture, type FigureGesture } from './gestures.js';
@@ -13,7 +13,7 @@ interface Frame {
 
 /** The poses at each of `frames` frames of 10 ms, given what happens at the frames `at` selects. */
 function posesOf(frames: number, at: (frame: number) => Frame = () => ({})): FigurePose[] {
-	const motion = createFigureMotion(seededRandom(seed), ownClip);
+	const motion = motionOf();
 	return Array.from({ length: frames }, (_, frame) => {
 		const { facts = idle, reducedMotion = false, calls = [] } = at(frame);
 		calls.forEach((call) => motion.gesture(call));
@@ -195,7 +195,7 @@ describe('the clock of a gesture whose clip can be replaced', () => {
 		['a shorter one', shorter]
 	])('plays the clip it started with to its own length when %s replaces it during the gesture', (_, replacement) => {
 		let current = original;
-		const motion = createFigureMotion(seededRandom(seed), () => current);
+		const motion = createFigureMotion(seededRandom(seed), middling, () => current);
 		motion.gesture(name);
 		const plays = Array.from({ length: 1000 }, (_, frame) => {
 			if (frame === 50) current = replacement;
@@ -208,7 +208,7 @@ describe('the clock of a gesture whose clip can be replaced', () => {
 
 	it('starts the next gesture with the clip that replaced it, for that clip\'s own length', () => {
 		let current = original;
-		const motion = createFigureMotion(seededRandom(seed), () => current);
+		const motion = createFigureMotion(seededRandom(seed), middling, () => current);
 		const advance = () => motion.advance(idle, frameSeconds, false, null, null).gesture;
 		motion.gesture(name);
 		for (let frame = 0; frame < 400; frame++) advance();
@@ -223,7 +223,7 @@ describe('the clock of a gesture whose clip can be replaced', () => {
 
 	it('lets the base pose\'s arm give way only when the clip that plays has an arm bone', () => {
 		const rightUpperArmRolls = (clip: ClipTiming, call: boolean) => {
-			const motion = createFigureMotion(seededRandom(seed), () => clip);
+			const motion = createFigureMotion(seededRandom(seed), middling, () => clip);
 			for (let frame = 0; frame < 400; frame++) motion.advance(thinking, frameSeconds, false, null, null);
 			if (call) motion.gesture(name);
 			return Array.from({ length: 60 }, () => motion.advance(thinking, frameSeconds, false, null, null).arms.rightUpperArm.roll);
@@ -236,7 +236,7 @@ describe('the clock of a gesture whose clip can be replaced', () => {
 
 	it('runs a clip without bones for its duration alone', () => {
 		const bare: ClipTiming = { ...original, bones: [] };
-		const motion = createFigureMotion(seededRandom(seed), () => bare);
+		const motion = createFigureMotion(seededRandom(seed), middling, () => bare);
 		motion.gesture(name);
 		const plays = played(Array.from({ length: 400 }, () => motion.advance(idle, frameSeconds, false, null, null).gesture));
 

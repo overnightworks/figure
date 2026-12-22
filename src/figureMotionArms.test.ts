@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { restingArm } from './figureMotion.js';
-import { atSecond, idle, speaking, thinking, thinkingAndSpeaking, watch } from '../tests/figureMotionWatch.js';
+import { atSecond, handFrames, idle, speaking, thinking, thinkingAndSpeaking, watch } from '../tests/figureMotionWatch.js';
 
 describe('the arms at rest', () => {
 	it.each([
@@ -49,7 +49,7 @@ describe('the arms at rest', () => {
 });
 
 describe('the right hand at the chin while the figure thinks', () => {
-	const settledSeconds = 3;
+	const settledSeconds = 4;
 	const restingArms = () => watch(1, () => idle, true)[0]!.arms;
 	const settledThinkingArms = () => watch(atSecond(settledSeconds) + 1, () => thinking)[atSecond(settledSeconds)]!.arms;
 
@@ -67,12 +67,13 @@ describe('the right hand at the chin while the figure thinks', () => {
 		const lowerShares = poses.map(({ arms }) => shareOf(arms.rightLowerArm.yaw, resting.rightLowerArm.yaw, settled.rightLowerArm.yaw));
 		const upperShares = poses.map(({ arms }) => shareOf(arms.rightUpperArm.pitch, resting.rightUpperArm.pitch, settled.rightUpperArm.pitch));
 
+		expect(new Set(lowerShares.slice(0, handFrames))).toEqual(new Set([0]));
 		lowerShares.forEach((share, frame) => {
 			expect(share).toBeGreaterThanOrEqual(upperShares[frame]!);
 			if (frame > 0) expect(share).toBeGreaterThanOrEqual(lowerShares[frame - 1]!);
 			if (frame > 0) expect(upperShares[frame]!).toBeGreaterThanOrEqual(upperShares[frame - 1]!);
 		});
-		expect(lowerShares[1]).toBeGreaterThan(upperShares[1]!);
+		expect(lowerShares[handFrames]).toBeGreaterThan(upperShares[handFrames]!);
 	});
 
 	it.each([
@@ -99,9 +100,9 @@ describe('the right hand at the chin while the figure thinks', () => {
 	});
 
 	it('keeps the left arm as it is at rest', () => {
-		const resting = watch(300, () => idle);
+		const resting = watch(600, () => idle);
 
-		watch(300, () => thinking).forEach((pose, frame) => expect(pose.arms.leftUpperArm).toEqual(resting[frame]!.arms.leftUpperArm));
+		watch(600, () => thinking).forEach((pose, frame) => expect(pose.arms.leftUpperArm).toEqual(resting[frame]!.arms.leftUpperArm));
 	});
 
 	it('lowers the hand when the agent speaks while the figure thinks, as speaking comes first', () => {

@@ -3,7 +3,7 @@ import { cdp } from 'vitest/browser';
 import { buildConformantVrm, buildVrmGlbWithImages } from '../tests/figureFixtures.js';
 import { buildFigureTexturePng } from '../tests/glbBuilder.js';
 import { armTop, centreOf, coversSomething, raisedPixels, removeSpeakers, speakerAt, trackSpeaker, emulateReducedMotion, mouthDepthBelowNose, readPixels, spotsOf, type FaceFeature, type Spot, nextFrame, requestFrameOwn, featuresOfStep, useFakeFrameClock, steppedFrameMilliseconds, type FrameClock } from '../tests/browserCanvas.js';
-import { appendWatchCanvas, handedFrameTimes, type Picture } from '../tests/figureWatch.js';
+import { chinPoseShare, drawNear, appendWatchCanvas, handedFrameTimes, type Picture } from '../tests/figureWatch.js';
 import { seededRandom } from '../tests/figureMotionWatch.js';
 import { mount, type FigureHandle } from './draw.js';
 import { figureSignal, type FigureSignal } from './signals.js';
@@ -24,10 +24,12 @@ const besideFaceEyeSpans = 1.5;
 const settlingFrames = 60;
 /** How many of a figure's first drawn frames the sleeve test compares with the settled one. */
 const earlyFrames = 3;
-/** A nod lifts the nose about 7 px at a canvas 200 wide and brings it back within its 0.9 seconds: the test asks for a dip and a return of `nodPixels` each, the return within `nodReturnSteps` steps of 60 Hz, half a nod. */
+/** A nod lifts the nose about 7 px at a canvas 200 wide and brings it back within its 0.9 seconds: the test asks for a dip and a return of `nodPixels` each, the return within `nodReturnSteps` steps of 60 Hz, half a nod. The trace holds the reaction, the wait for the first nod and the whole nod of a figure drawing at `middleShare`. */
 const nodPixels = 3;
-const nodTraceSteps = 90;
+const nodTraceSteps = 180;
 const nodReturnSteps = 27;
+/** The share at which a figure draws the middle of every range. */
+const middleShare = 0.5;
 /** The pictures the reduced-motion test reads with no speaker and again with one: each trace is longer than a nod at 60 frames a second, and the two together are as many frames as the nod test reads, so a slow runner stays within the test's time. */
 const reducedTraceSamples = 30;
 /** The pictures a listening figure takes to reach its pose under reduced motion, after which its nose holds still. */
@@ -181,6 +183,7 @@ describe('a figure driven by the host', () => {
 
 	it('raises the arm to the chin on think(true) under reduced motion, with the nose still in view', async () => {
 		await emulateReducedMotion();
+		drawNear(chinPoseShare);
 		const { canvas, handle } = await mountFigure();
 		const resting = await featuresAfter(canvas, frames + 2);
 		const mouthDepth = mouthDepthBelowNose(resting);
@@ -238,6 +241,7 @@ describe('a figure driven by the host', () => {
 	}
 
 	it('turns toward the side and up on think(true) and comes back on think(false)', async () => {
+		drawNear(chinPoseShare);
 		const { canvas, handle } = await mountFigure();
 		const resting = await noseNow(canvas);
 
@@ -252,6 +256,7 @@ describe('a figure driven by the host', () => {
 
 	it('shows the thinking look at the next frame under reduced motion, and leaves it at the next frame', async () => {
 		await emulateReducedMotion();
+		drawNear(chinPoseShare);
 		const { canvas, handle } = await mountFigure();
 		const resting = await noseNow(canvas);
 
@@ -274,6 +279,7 @@ describe('a figure driven by the host', () => {
 			delete json.extensions.VRMC_vrm.humanoid.humanBones.neck;
 			delete json.extensions.VRMC_vrm.humanoid.humanBones.chest;
 		});
+		drawNear(chinPoseShare);
 		const { canvas, handle } = await mountFigure(bytes);
 		const resting = await noseNow(canvas);
 
@@ -449,6 +455,7 @@ describe('a figure driven by the host', () => {
 
 		it.each(motions)('keeps the thinking look over a boxless speaker, goes idle when the thinking ends, and turns to it once the box is back, in %s', async (__, reduced) => {
 			if (reduced) await emulateReducedMotion();
+			drawNear(chinPoseShare);
 			const { canvas, handle } = await mountFigure();
 			const resting = await noseNow(canvas);
 			const { speaker, hide, show } = makeSpeaker();
@@ -589,6 +596,7 @@ describe('a figure driven by the host', () => {
 
 	it('moves only the figure it was called on when two figures are drawn', async () => {
 		await emulateReducedMotion();
+		drawNear(chinPoseShare);
 		const first = await mountFigure();
 		const second = await mountFigure();
 		const firstResting = await noseNow(first.canvas);
@@ -630,6 +638,7 @@ describe('a figure driven by the host', () => {
 	});
 
 	it('nods while a speaker is set: the nose dips and comes back within a nod', async () => {
+		drawNear(middleShare);
 		const { canvas, handle } = await mountFigure();
 		const noseAfterStep = () => centreOf(featuresOfStep(clock!, canvas).nose).y;
 		const resting = noseAfterStep();

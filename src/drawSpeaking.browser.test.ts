@@ -3,7 +3,7 @@ import { cdp, userEvent } from 'vitest/browser';
 import { centreOf, emulateReducedMotion, faceDifference, nextFrame, removeSpeakers, restorePageVisibility, setPageVisibility, speakerAt } from '../tests/browserCanvas.js';
 import { vrmParts } from '../tests/figureFixtures.js';
 import { buildGlb } from '../tests/glbBuilder.js';
-import { startFigureWatch, type FigureWatch } from '../tests/figureWatch.js';
+import { chinPoseShare, drawNear, startFigureWatch, type FigureWatch } from '../tests/figureWatch.js';
 import { flattenedRows, mouthReader, openedRows, rowsPerShiftedPixel, stillPictures, swayRows, type MouthPicture } from '../tests/mouthReader.js';
 import { syntheticVoice, type SyntheticVoice } from '../tests/syntheticVoice.js';
 import { figureMood, mouthShape, type FigureMood, type MouthShape } from './expressions.js';
@@ -357,6 +357,7 @@ describe('a figure whose agent speaks', () => {
 	describe('the order of the states', () => {
 		it('shows neither the thinking look nor the turn to a speaker while the agent speaks, and both in order after speak(null)', async () => {
 			await emulateReducedMotion();
+			drawNear(chinPoseShare);
 			const { canvas, handle, context } = await figureWithContext();
 			const resting = await noseNow(canvas);
 			const voice = voiceOn(context, mouthShape.aa);
