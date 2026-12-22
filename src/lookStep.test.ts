@@ -29,10 +29,13 @@ function scriptedLook(look: Look, facts: LookFacts, tell: Parameters<LookStart>[
  * Runs the step over `looks`, whose looks the test moves by hand. `trail` is what happened, in order: the look tried and each report;
  * `onReport` runs after the report was noted.
  */
-async function runScripted(looks: readonly Look[], onReport: (report: LookReport, step: ReturnType<typeof runLooks>) => void = () => {}) {
+async function runScripted(
+	looks: readonly Look[],
+	onReport: (report: LookReport, step: ReturnType<typeof runLooks>) => void = () => {},
+	host = {} as HTMLElement
+) {
 	const tried: ReturnType<typeof scriptedLook>[] = [];
 	const trail: (string | LookReport)[] = [];
-	const host = {} as HTMLElement;
 	const start: LookStart = (_, look, facts, tell) => {
 		trail.push(`try ${look.path}`);
 		const calls: unknown[][] = [];
@@ -248,11 +251,16 @@ describe('the step over an app looks', () => {
 	])('a new step on the host inside onReport of %s runs, and nothing follows from the old one', async (_, state) => {
 		const later: Awaited<ReturnType<typeof runScripted>>[] = [];
 		let started: Promise<void> | undefined;
-		const run = await runScripted([first], (report, step) => {
-			if (report.state !== state) return;
-			step.dispose();
-			started = runScripted([second]).then((next) => void later.push(next));
-		});
+		const host = {} as HTMLElement;
+		const run = await runScripted(
+			[first],
+			(report, step) => {
+				if (report.state !== state) return;
+				step.dispose();
+				started = runScripted([second], undefined, host).then((next) => void later.push(next));
+			},
+			host
+		);
 		run.tried[0]!.end();
 		await started;
 		later[0]!.tried[0]!.show();

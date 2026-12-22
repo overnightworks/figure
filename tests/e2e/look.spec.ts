@@ -58,9 +58,9 @@ test.describe('the packed look step in a browser under the script policy', () =>
 		const ownScripts = scripts();
 		expect(ownScripts.filter(holdsDrawingCode)).toEqual([]);
 
+		const drawingCodeArrives = page.waitForEvent('requestfinished', (request) => request.resourceType() === 'script' && holdsDrawingCode(request.url()));
 		await page.evaluate(() => window.lookConsumer.preload());
-		await expect.poll(() => scripts().slice(ownScripts.length).filter(holdsDrawingCode).length).toBeGreaterThan(0);
-		await page.waitForLoadState('networkidle');
+		await drawingCodeArrives;
 		const withDrawingCode = scripts();
 
 		await page.evaluate(() => window.lookConsumer.show());
