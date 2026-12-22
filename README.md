@@ -2,10 +2,10 @@
 
 The fleet's VRM 1.0 profile as a check: the framework-free TypeScript ESM package `overnightworks-figure`.
 
-figure ships three things. The check, `figure check <file>` and `checkFigure(bytes)`, tells whether a figure file meets the
+figure ships four things. The check, `figure check <file>` and `checkFigure(bytes)`, tells whether a figure file meets the
 profile's container, VRM and budget rules; its siblings judge a gesture clip (`--as clip`, `checkClip`) and a persona's room,
 one static GLB of unlit materials (`--as room`, `checkRoom`). The drawing, `mount` from `overnightworks-figure/draw`, draws a
-figure that passes into an app's canvas and lets the app drive it: idle motion, thinking, listening, waving and speaking, and the agent's own room behind it.
+figure that passes into an app's canvas and lets the app drive it: idle motion, thinking, listening, waving and speaking, and the agent's own room behind it. The look step, `show` from `overnightworks-figure/look`, takes an agent's looks as paths the app serves, fetches and draws the first that works and falls back to the next.
 `overnightworks-figure/vocabulary.json` lists the gesture, framing and mood names for a consumer that does not run TypeScript.
 Why figure exists and what it is not: [docs/VISION.md](docs/VISION.md). Its parts: [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md).
 
@@ -23,6 +23,34 @@ node dist/bin.js check --as room path/to/room.glb
 
 `mount` runs the check itself before three parses a byte. An app that wants the verdict earlier, before it keeps a file, calls `checkFigure(bytes)` from the package root, which returns the list of refusals for a file's bytes;
 it runs in a browser and in Node. `checkClip(bytes)` and `checkRoom(bytes)` do the same for a clip and a room.
+
+## Show an agent's look
+
+An app that shows an agent hands `show` a host element that holds nothing else and the agent's looks in the agent's order, each resolved to a path the app itself serves. It shows its own symbol until the step reports `shown`, and again after every `ended`:
+
+```ts
+import { preload, show, type LookHandle } from 'overnightworks-figure/look';
+
+// When the page that will show agents starts: loads the drawing code ahead of the first figure.
+preload('figure');
+
+export function showAgent(host: HTMLElement, figurePath: string, showSymbol: (shown: boolean) => void): LookHandle {
+	showSymbol(true);
+	return show(host, [{ kind: 'figure', path: figurePath }], { onReport: (report) => showSymbol(report.state !== 'shown') });
+}
+```
+
+`show` returns at once and never throws. The app reports facts through the returned `LookHandle` (`think`, `listen`, `speak`, `gesture`, `frame`, `dispose`): the step keeps the last `think`, `listen`, `speak` and `frame`, a look that shows starts in them, and a `gesture` reaches only a look that is shown. The first framing is a `frame` call right after `show`.
+
+| Report | Means | The app |
+|---|---|---|
+| `shown` | the look's first picture is on its element | hides its symbol |
+| `ended` | that look is over for good, for its `reason`, a `LookEnd`: figure's `unsupported`, `refused`, `lost` or `slow`, or `unloaded` when its file or the drawing code did not come | shows its symbol; the next look is tried |
+| `none` | no look is shown and none is left | keeps its symbol |
+
+**The app owns** the host, the size of `host > canvas`, the paths, its symbol and `dispose`. **The package** fetches the figure, its clips and its room from those paths, adds one `<canvas>` to the host per figure look and removes it when the look ends, and writes no class or style. Without `preload`, the drawing code loads when the first figure look is tried. Each type's doc comment in `src/lookOptions.ts` ships with the package.
+
+The step adds the canvas, so the app sizes it by a rule in a stylesheet its page's policy allows. A canvas with no CSS size grows with every frame on a screen with more than one device pixel per CSS pixel. The script policy the package is tested under allows no stylesheet file and no `<style>`; under it the rule goes into a constructed sheet in `document.adoptedStyleSheets`.
 
 ## Mount a figure
 
@@ -61,7 +89,7 @@ including its edge cases, is the doc comment of `FigureHandle` in `src/mountOpti
 not restore. An app that wants the figure again mounts it on a fresh canvas, because a canvas whose context was lost or
 freed cannot give another.
 
-**The app owns** the canvas and its CSS size, the fetch of the bytes, its symbol and `dispose`. **The package does** the
+**The app owns** the canvas and its CSS size, the fetch of the bytes, its symbol and `dispose`. **`mount` does** the
 rest, never writes the canvas's `style` and adds no element to the page.
 
 The page may run under a strict script policy (no inline script, no `eval`, no network beyond its own origin); under it
@@ -85,7 +113,7 @@ pnpm records the tarball's `sha512-` integrity in `pnpm-lock.yaml`, and npm take
 notes, below it the gzip size of a bundle that only checks and of one that also mounts.
 
 The package brings `three`, `@pixiv/three-vrm` and `@pixiv/three-vrm-animation` as dependencies. Only
-`overnightworks-figure/draw` imports them: a consumer that only checks (the package root, `overnightworks-figure/codes`,
+`overnightworks-figure/draw` imports them, and `overnightworks-figure/look` loads it when its first figure look is tried or the app calls `preload('figure')`: a consumer that only checks (the package root, `overnightworks-figure/codes`,
 `overnightworks-figure/profile` or the command) loads nothing of three.
 
 `overnightworks-figure/vocabulary.json` is `{"version": 1, "gestures": [...], "framings": [...], "moods": [...]}`, written by the
