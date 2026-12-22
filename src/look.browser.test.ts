@@ -466,4 +466,15 @@ describe('a figure look through show', { timeout: 60_000 }, () => {
 			stop();
 		}
 	});
+
+	it('reads onReport once, so a later change to the app options changes nothing', async () => {
+		const heard: string[] = [];
+		const options = { onReport: (report: LookReport) => void heard.push(`first ${report.state}`) };
+		steps.push(show(appendHost(), [], options));
+		options.onReport = (report) => void heard.push(`second ${report.state}`);
+
+		await vi.waitFor(() => expect(heard).toHaveLength(1));
+
+		expect(heard).toEqual(['first none']);
+	});
 });
