@@ -21,36 +21,70 @@ export interface LookAttempt extends Pick<LookHandle, 'think' | 'listen' | 'spea
  */
 export type LookStart = (host: HTMLElement, look: Look, facts: LookFacts, tell: { shown(): void; ended(reason: LookEnd): void }) => LookAttempt;
 
+/** What the step holds while it runs: the kept facts, the look that is shown, and whether it is over. */
+interface StepState {
+	readonly facts: { -readonly [Fact in keyof LookFacts]: LookFacts[Fact] };
+	shown: LookAttempt | undefined;
+	over: boolean;
+}
+
+/** The handle's verbs: each keeps its fact and hands the call to the shown look, and all are ignored once the step is over. */
+function verbsOf(step: StepState): Omit<LookHandle, 'dispose'> {
+	return {
+		think(working) {
+			if (step.over) return;
+			step.facts.thinking = working === true;
+			step.shown?.think(working);
+		},
+		listen(speaker) {
+			if (step.over) return;
+			step.facts.speaker = speaker;
+			step.shown?.listen(speaker);
+		},
+		speak(sentence) {
+			if (step.over) return;
+			step.facts.sentence = sentence;
+			step.shown?.speak(sentence);
+		},
+		gesture(name) {
+			if (!step.over) step.shown?.gesture(name);
+		},
+		frame(name) {
+			if (step.over || !isFigureFraming(name)) return;
+			step.facts.framing = name;
+			step.shown?.frame(name);
+		}
+	};
+}
+
 /** The step over `looks`: tries them one at a time in order with `start`, keeps the facts the app reported and tells `report` which look is shown. `report` does not throw. */
 export function runLooks(start: LookStart, host: HTMLElement, looks: readonly Look[], report: (report: LookReport) => void): LookHandle {
 	const waiting = [...looks];
-	const facts: { -readonly [Fact in keyof LookFacts]: LookFacts[Fact] } = { thinking: false, speaker: null, sentence: null, framing: undefined };
+	const step: StepState = { facts: { thinking: false, speaker: null, sentence: null, framing: undefined }, shown: undefined, over: false };
 	let tried: LookAttempt | undefined;
-	let shown: LookAttempt | undefined;
-	let over = false;
 
 	/** Ends the step: the verbs are ignored from now on, and the app's element and sentence are let go. */
 	const finish = () => {
-		over = true;
-		facts.speaker = null;
-		facts.sentence = null;
+		step.over = true;
+		step.facts.speaker = null;
+		step.facts.sentence = null;
 	};
 	const tryNext = () => {
-		if (over) return;
+		if (step.over) return;
 		const look = waiting.shift();
 		if (look === undefined) {
 			finish();
 			report({ state: 'none' });
 			return;
 		}
-		tried = start(host, look, facts, {
+		tried = start(host, look, step.facts, {
 			shown() {
-				shown = tried;
+				step.shown = tried;
 				report({ state: 'shown', look });
 			},
 			ended(reason) {
 				tried = undefined;
-				shown = undefined;
+				step.shown = undefined;
 				report({ state: 'ended', look, reason });
 				tryNext();
 			}
@@ -60,31 +94,9 @@ export function runLooks(start: LookStart, host: HTMLElement, looks: readonly Lo
 	queueMicrotask(tryNext);
 
 	return {
-		think(working) {
-			if (over) return;
-			facts.thinking = working === true;
-			shown?.think(working);
-		},
-		listen(speaker) {
-			if (over) return;
-			facts.speaker = speaker;
-			shown?.listen(speaker);
-		},
-		speak(sentence) {
-			if (over) return;
-			facts.sentence = sentence;
-			shown?.speak(sentence);
-		},
-		gesture(name) {
-			if (!over) shown?.gesture(name);
-		},
-		frame(name) {
-			if (over || !isFigureFraming(name)) return;
-			facts.framing = name;
-			shown?.frame(name);
-		},
+		...verbsOf(step),
 		dispose() {
-			if (over) return;
+			if (step.over) return;
 			finish();
 			tried?.stop();
 		}

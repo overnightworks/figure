@@ -1,6 +1,6 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import { cdp, userEvent } from 'vitest/browser';
-import { centreOf, emulateReducedMotion, faceDifference, nextFrame, removeSpeakers, restorePageVisibility, setPageVisibility, speakerAt } from '../tests/browserCanvas.js';
+import { cdp } from 'vitest/browser';
+import { activatePage, centreOf, emulateReducedMotion, faceDifference, nextFrame, removeSpeakers, restorePageVisibility, setPageVisibility, speakerAt } from '../tests/browserCanvas.js';
 import { vrmParts } from '../tests/figureFixtures.js';
 import { buildGlb } from '../tests/glbBuilder.js';
 import { startFigureWatch, type FigureWatch } from '../tests/figureWatch.js';
@@ -32,7 +32,7 @@ describe('a figure whose agent speaks', () => {
 
 	beforeEach(async () => {
 		watch = startFigureWatch();
-		await userActivation();
+		await activatePage();
 	});
 
 	afterEach(async () => {
@@ -43,14 +43,6 @@ describe('a figure whose agent speaks', () => {
 		await Promise.all(contexts.splice(0).map((context) => (context.state === 'closed' ? undefined : context.close())));
 		await cdp().send('Emulation.setEmulatedMedia', { features: [] });
 	});
-
-	/** Gives the page a user activation, which the browser requires before an audio context runs. */
-	async function userActivation(): Promise<void> {
-		const button = document.createElement('button');
-		document.body.append(button);
-		await userEvent.click(button);
-		button.remove();
-	}
 
 	/** A running audio context of the page. */
 	async function runningContext(): Promise<AudioContext> {

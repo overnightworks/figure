@@ -1,6 +1,7 @@
-// What the browser tests share to read a drawn canvas: its pixels, the face's features in them, the mouth's opening, and the page's reduced-motion setting and visibility.
+// What the browser tests share to read a drawn canvas: its pixels, the face's features in them, the mouth's opening and the colours of a room, and what they make happen to the page: reduced motion, visibility, a user's activation, a lost context and the errors the window hears.
 import { afterEach, beforeEach } from 'vitest';
-import { cdp } from 'vitest/browser';
+import { cdp, userEvent } from 'vitest/browser';
+import type { Rgba } from './glbBuilder.js';
 
 /** The canvas's drawing buffer as RGBA bytes; read in the task that drew it, a buffer holds nothing afterwards. */
 export function readPixels(canvas: HTMLCanvasElement): Uint8Array {
@@ -251,4 +252,65 @@ export async function takeOverFrames(figureMilliseconds: () => number = () => pe
 export function featuresOfStep(clock: FrameClock, canvas: HTMLCanvasElement): Record<FaceFeature, Spot[]> {
 	clock.advance(steppedFrameMilliseconds);
 	return spotsOf(readPixels(canvas), canvas.width, canvas.height);
+}
+
+/** How many pixels the span between the outer edges of the eyes, at a canvas 200 wide, may differ between two pictures of one framing: the idle glance turns the head a little. */
+export const sameFramingPixels = 4;
+
+/** The span between the outer edges of the eyes in a picture: the narrower the framing, the wider the span; a picture that shows no eye, or the one column of a lid still closing, has no span. */
+export function eyeSpan(features: Record<FaceFeature, Spot[]>): number | undefined {
+	const columns = features.eye.map((spot) => spot.x);
+	const span = Math.max(...columns) - Math.min(...columns);
+	return span > sameFramingPixels ? span : undefined;
+}
+
+/** Whether a picture shows an arm raised above where `resting` shows it. */
+export function isRaised(features: Record<FaceFeature, Spot[]>, resting: Record<FaceFeature, Spot[]>): boolean {
+	return armTop(features) < armTop(resting) - raisedPixels;
+}
+
+/** The colours the tests give a room's floor and wall, which is what a pixel the figure does not cover shows of it. */
+export const green: Rgba = [30, 200, 40, 255];
+export const red: Rgba = [200, 30, 40, 255];
+
+/** How far the dominant channel of a pixel exceeds the others for it to count as that colour. */
+const dominance = 80;
+export const isGreen = ([r, g, b, a]: readonly number[]) => a === 255 && g! > r! + dominance && g! > b! + dominance;
+export const isRed = ([r, g, b, a]: readonly number[]) => a === 255 && r! > g! + dominance && r! > b! + dominance;
+export const isTransparent = (pixel: readonly number[]) => pixel[3] === 0;
+
+/** The pixel at the left edge, in the middle of the picture, which the figure never covers. */
+export function edgeOf({ pixels, width, height }: { pixels: Uint8Array; width: number; height: number }) {
+	return pixelAt(pixels, width, height, 3, Math.floor(height / 2));
+}
+
+/** Gives the page a user activation, which the browser requires before an audio context runs. */
+export async function activatePage(): Promise<void> {
+	const button = document.createElement('button');
+	document.body.append(button);
+	await userEvent.click(button);
+	button.remove();
+}
+
+/**
+ * Makes the canvas's context lost, as a GPU reset does, and gives the extension that restores it: a lost context gives no
+ * extensions, so the restore uses this one. The browser delivers the loss event in a later task.
+ */
+export function loseContext(canvas: HTMLCanvasElement): WEBGL_lose_context {
+	const extension = canvas.getContext('webgl2')?.getExtension('WEBGL_lose_context');
+	if (!extension) throw new Error('the canvas has no WEBGL_lose_context extension');
+	extension.loseContext();
+	return extension;
+}
+
+/** Collects the errors reported to the window's error handlers and keeps them from the page's own handling; `stop` ends the collecting. */
+export function collectWindowErrors(): { reported: unknown[]; stop: () => void } {
+	const reported: unknown[] = [];
+	const report = (event: ErrorEvent) => {
+		event.preventDefault();
+		event.stopImmediatePropagation();
+		reported.push(event.error);
+	};
+	window.addEventListener('error', report, { capture: true });
+	return { reported, stop: () => window.removeEventListener('error', report, { capture: true }) };
 }
