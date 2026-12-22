@@ -1,8 +1,8 @@
 import { describe, expect, it } from 'vitest';
 import { figureMood, mouthShape, type FigureMood, type MouthShape } from './expressions.js';
 import { eyeJumpReach } from './idleMotion.js';
-import { createFigureMotion, easing, manner, headShare, listeningLean, lookGain, lookReachDegrees, mouthUnderMood, nod as listeningNod, speakerGazeReach, spreadPosture, turnShare, voiceNod, type FigureFacts, type FigurePose } from './figureMotion.js';
-import { atSecond, frameSeconds, handFrames, idle, middling, motionOf, ownClip, reactionFrames, seededRandom, speakerAt, speaking, speakerLeft, thinking, thinkingAndSpeaking, thinkingHead, thinkingLookAtTurn, lookAtTurn, speakerHalfwayGaze, speakerLeftLookYaw, watch } from '../tests/figureMotionWatch.js';
+import { createFigureMotion, easing, manner, headShare, listeningLean, lookGain, lookReachDegrees, mouthUnderMood, nod as listeningNod, speakerGazeReach, spreadPosture, turnShare, voiceNod, type FigureFacts, type FigurePose, type SpeakerOffset } from './figureMotion.js';
+import { atSecond, frameSeconds, handFrames, idle, middling, motionOf, ownClip, reactionFrames, idleLife, seededRandom, speakerAt, speaking, speakerLeft, thinking, thinkingAndSpeaking, thinkingHead, thinkingLookAtTurn, lookAtTurn, speakerHalfwayGaze, speakerLeftLookYaw, watch } from '../tests/figureMotionWatch.js';
 import { thinkingBlinkWeight, thinkingPoses, type ThinkingPoseName } from './thinkingPoses.js';
 import type { MouthGoal } from './soundMouth.js';
 import type { VowelWeights } from './vowelWeights.js';
@@ -413,6 +413,30 @@ describe('figures that differ in manner', () => {
 		const peaks = figures.map((figure) => Math.max(...pitchesOf(watch(600, () => idle, false, () => speakerLeft, () => null, seededRandom(figure)))));
 
 		expect(Math.max(...peaks) - Math.min(...peaks)).toBeGreaterThan(0.01);
+	});
+
+	/** The rate, per second, of an exponential ease that `values` follows from `frame` on, told by how much shorter each step is than the one before. */
+	const easeRateAt = (values: number[], frame: number) => -Math.log((values[frame + 2]! - values[frame + 1]!) / (values[frame + 1]! - values[frame]!)) / frameSeconds;
+
+	it.each([
+		['slowest', 0, manner.pace[0]],
+		['quickest', 0.999999, manner.pace[1]]
+	])('ease into and out of a thought and listening at their own pace: a source giving the %s', (_name, share, pace) => {
+		const sway = idleLife(300).map((frame) => frame.sway.yaw);
+		const runOf = (facts: FigureFacts, speaker: SpeakerOffset | null) => watch(300, (frame) => (frame < 200 ? facts : idle), false, (frame) => (frame < 200 ? speaker : null), () => null, () => share);
+		const thought = runOf(thinking, null);
+		const heard = runOf(idle, speakerLeft);
+		const gazeYawOf = (poses: FigurePose[]) => poses.map((pose, frame) => pose.head.yaw - sway[frame]!);
+
+		// Frame 80 is past the longest reaction, so the figure is on its way in; from frame 200 it is on its way out.
+		// A head on its way out of listening turns at the plain yaw rate, at the figure's pace.
+		for (const [frame, listeningYaw] of [[80, easing.listeningYaw], [210, easing.yaw]] as const) {
+			expect(easeRateAt(thought.map((pose) => pose.posture.roll), frame)).toBeCloseTo(easing.thinking * pace, 3);
+			expect(easeRateAt(thought.map((pose) => pose.trunkLean), frame)).toBeCloseTo(easing.thinking * pace, 3);
+			expect(easeRateAt(gazeYawOf(thought), frame)).toBeCloseTo(easing.yaw * pace, 3);
+			expect(easeRateAt(gazeYawOf(heard), frame)).toBeCloseTo(listeningYaw * pace, 3);
+			expect(easeRateAt(heard.map((pose) => pose.trunkLean), frame)).toBeCloseTo(easing.lean * pace, 3);
+		}
 	});
 });
 
