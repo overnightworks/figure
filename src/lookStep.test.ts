@@ -104,6 +104,8 @@ describe('the step over an app looks', () => {
 		move(run.tried);
 
 		expect(run.trail).toEqual(expected);
+		const named = run.trail.flatMap((entry) => (typeof entry === 'object' && 'look' in entry ? [entry.look] : []));
+		expect(named.every((look) => looks.includes(look))).toBe(true);
 		expect(run.reportsBeforeReturn).toBe(0);
 	});
 
