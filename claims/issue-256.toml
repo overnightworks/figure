@@ -1,0 +1,8 @@
+claim_id = "684c4648f3c347dea2cf4b5892a67c20"
+agent = "Claude f80981d9-5ce8-4998-b377-311a872bb5e0"
+role = "builder"
+base = "22d3128408b786f5b10612d67322f9529cc08223"
+branch = "claude/issue-256-several-figures-think-and-listen-each-in"
+scope = ["README.md", "docs/ARCHITECTURE.md", "src/drawDriving.browser.test.ts", "src/drawSpeaking.browser.test.ts", "src/figureMotion.test.ts", "src/figureMotion.ts", "src/figureMotionArms.test.ts", "src/figureMotionEyes.test.ts", "src/figureMotionGesture.test.ts", "src/gestureLayer.browser.test.ts", "src/idleMotion.ts", "src/thinkingPoses.test.ts", "src/thinkingPoses.ts", "tests/figureMotionWatch.ts", "tests/figureWatch.ts"]
+opened_commit = "1ec69fbfec0183750b3c4c477ae97b73c5219df8"
+whole_reason = "The manner, the reaction time, the poses and the first nod are one motion owner's draws, and the tests that expect the old fixed motion change with them."
