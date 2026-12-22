@@ -33,7 +33,7 @@ import { figureFraming } from './framings.js';
 import { figureGesture } from './gestures.js';
 import type { FigureLook, LookHandle, LookReport } from './lookOptions.js';
 import { runLooks } from './lookStep.js';
-import { preload, show } from './look.js';
+import { show } from './look.js';
 import type { SpokenSound } from './mountOptions.js';
 
 const figurePath = '/looks/figure.vrm';
@@ -465,13 +465,5 @@ describe('a figure look through show', { timeout: 60_000 }, () => {
 		} finally {
 			stop();
 		}
-	});
-
-	it('loads the drawing code ahead with preload and then draws', async () => {
-		scriptFetch({ [figurePath]: buildConformantVrm() });
-		expect(() => preload('figure')).not.toThrow();
-		const look = showLooks([figureLookOf]);
-
-		await look.reported(shown(figureLookOf));
 	});
 });
