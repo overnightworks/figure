@@ -1,7 +1,7 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { buildArmUpClip, buildClipGlb, buildClipGlbOfSize, filesTheLibraryThrowsOn } from '../tests/clipFixtures.js';
-import { armTop, raisedPixels, settleMilliseconds, type FaceFeature, type Spot, nextFrame } from '../tests/browserCanvas.js';
-import { startFigureWatch, type FigureWatch } from '../tests/figureWatch.js';
+import { isRaised, settleMilliseconds, type FaceFeature, type Spot, nextFrame } from '../tests/browserCanvas.js';
+import { featuresAfter, raisedWithin, startFigureWatch, type FigureWatch } from '../tests/figureWatch.js';
 import { gestureClips, gestureLengthSeconds } from './gestureClips.js';
 import { loadClip } from './clipLoader.js';
 import type { ClipLoad } from './figureMount.js';
@@ -11,8 +11,6 @@ import { clipProfile } from './profile.js';
 import { figureSignal, type FigureSignal } from './signals.js';
 
 type Features = Record<FaceFeature, Spot[]>;
-
-const isRaised = (features: Features, resting: Features) => armTop(features) < armTop(resting) - raisedPixels;
 
 /** The seconds the persona's clip holds the arm up: more than a neutral wave takes. */
 const holdSeconds = 6;
@@ -76,22 +74,6 @@ describe('mount with the clips of a persona', { timeout: 60_000 }, () => {
 		watch.end();
 	});
 
-	/** The features of each picture over the next `seconds` of the figure's time, the last one returned; the figure's time falls behind the page's on a slow runner, and a clip's length is in the figure's. */
-	async function featuresAfter(canvas: HTMLCanvasElement, seconds: number): Promise<Features> {
-		const start = watch.figureSeconds();
-		let features = await watch.featuresOfNextFrame(canvas);
-		while (watch.figureSeconds() - start < seconds) features = await watch.featuresOfNextFrame(canvas);
-		return features;
-	}
-
-	/** Whether any picture over the next `seconds` of the figure's time shows the arm raised. */
-	async function raisedWithin(canvas: HTMLCanvasElement, resting: Features, seconds: number): Promise<boolean> {
-		const start = watch.figureSeconds();
-		let raised = false;
-		while (watch.figureSeconds() - start < seconds) raised = isRaised(await watch.featuresOfNextFrame(canvas), resting) || raised;
-		return raised;
-	}
-
 	/** Mounts a figure with `gestures` and reads it at rest. */
 	async function mountWith(gestures: Readonly<Record<string, Uint8Array>>, load?: ClipLoad) {
 		const signals: FigureSignal[] = [];
@@ -103,10 +85,10 @@ describe('mount with the clips of a persona', { timeout: 60_000 }, () => {
 	/** After a call for the wave: the neutral wave has come and gone when the arm is not raised by the time it would be over. */
 	async function expectNeutralWave(canvas: HTMLCanvasElement, resting: Features, handle: { gesture(name: FigureGesture): void }) {
 		handle.gesture(figureGesture.wave);
-		const raised = await raisedWithin(canvas, resting, 1.5);
+		const raised = await raisedWithin(watch, canvas, resting, 1.5);
 
 		expect(raised).toBe(true);
-		expect(isRaised(await featuresAfter(canvas, afterNeutralWaveSeconds - 1.5), resting)).toBe(false);
+		expect(isRaised(await featuresAfter(watch, canvas, afterNeutralWaveSeconds - 1.5), resting)).toBe(false);
 	}
 
 	it('plays the neutral wave until the clip has parsed, finishes it at its own length, and plays the clip from the next call', async () => {
@@ -114,13 +96,13 @@ describe('mount with the clips of a persona', { timeout: 60_000 }, () => {
 		const gate = gateClipLoad();
 		const { canvas, handle, resting } = await mountWith({ [figureGesture.wave]: clip }, gate.load);
 		handle.gesture(figureGesture.wave);
-		await raisedWithin(canvas, resting, 0.3);
+		await raisedWithin(watch, canvas, resting, 0.3);
 		gate.release();
 		await vi.waitFor(() => expect(gate.finished).toBe(1), { timeout: settleMilliseconds });
 
-		expect(isRaised(await featuresAfter(canvas, afterNeutralWaveSeconds - 0.3), resting)).toBe(false);
+		expect(isRaised(await featuresAfter(watch, canvas, afterNeutralWaveSeconds - 0.3), resting)).toBe(false);
 		handle.gesture(figureGesture.wave);
-		expect(isRaised(await featuresAfter(canvas, afterNeutralWaveSeconds), resting)).toBe(true);
+		expect(isRaised(await featuresAfter(watch, canvas, afterNeutralWaveSeconds), resting)).toBe(true);
 		expect(problems).toEqual([]);
 	});
 
@@ -153,7 +135,7 @@ describe('mount with the clips of a persona', { timeout: 60_000 }, () => {
 		const gate = gateClipLoad();
 		gate.release();
 		const { canvas, handle, resting, signals } = await mountWith({ [key]: clip }, gate.load);
-		await featuresAfter(canvas, 0.5);
+		await featuresAfter(watch, canvas, 0.5);
 
 		expect(gate.handed).toBe(0);
 		await expectNeutralWave(canvas, resting, handle);
@@ -170,7 +152,7 @@ describe('mount with the clips of a persona', { timeout: 60_000 }, () => {
 		const gate = gateClipLoad();
 		gate.release();
 		const { canvas, handle, resting, signals } = await mountWith({ [figureGesture.wave]: clip }, gate.load);
-		await featuresAfter(canvas, 0.5);
+		await featuresAfter(watch, canvas, 0.5);
 
 		expect(gate.handed).toBe(0);
 		await expectNeutralWave(canvas, resting, handle);
@@ -194,7 +176,7 @@ describe('mount with the clips of a persona', { timeout: 60_000 }, () => {
 		const signals: FigureSignal[] = [];
 		const { canvas, handle } = await watch.mountFigure(undefined, options((signal) => signals.push(signal)));
 		const resting = await watch.featuresNow(canvas);
-		await featuresAfter(canvas, 0.5);
+		await featuresAfter(watch, canvas, 0.5);
 
 		await expectNeutralWave(canvas, resting, handle);
 		expect(signals).toEqual([figureSignal.drawn]);
@@ -207,7 +189,7 @@ describe('mount with the clips of a persona', { timeout: 60_000 }, () => {
 		const { canvas, handle, resting, signals } = await mountWith({ [figureGesture.wave]: clip }, gate.load);
 		gate.fail(new Error('the load failed'));
 		await vi.waitFor(() => expect(gate.finished).toBe(1), { timeout: settleMilliseconds });
-		await featuresAfter(canvas, 0.5);
+		await featuresAfter(watch, canvas, 0.5);
 
 		await expectNeutralWave(canvas, resting, handle);
 		expect(signals).toEqual([figureSignal.drawn]);

@@ -7,6 +7,8 @@ import { build } from 'vite';
 
 const consumerSource = join(dirname(fileURLToPath(import.meta.url)), 'consumer');
 const repositoryRoot = resolve(consumerSource, '../../..');
+/** The consumer's pages: one that checks and mounts, one that imports only the look step. */
+const consumerPages = ['index.html', 'look.html'];
 
 /** Packs the working tree into `directory` as pnpm does for a release and returns the tarball's path. */
 function packTarball(directory: string): string {
@@ -28,7 +30,7 @@ export async function useConsumer(): Promise<BuiltConsumer> {
 	return handedOver === undefined ? buildConsumer() : { bundleDirectory: handedOver, remove: () => undefined };
 }
 
-/** Installs the packed tarball into a temporary consumer and bundles the consumer for production. */
+/** Installs the packed tarball into a temporary consumer and bundles the consumer's pages for production. */
 export async function buildConsumer(): Promise<BuiltConsumer> {
 	const workDirectory = mkdtempSync(join(tmpdir(), 'figure-consumer-'));
 	const packDirectory = join(workDirectory, 'pack');
@@ -46,7 +48,7 @@ export async function buildConsumer(): Promise<BuiltConsumer> {
 			root: consumerDirectory,
 			configFile: false,
 			logLevel: 'warn',
-			build: { outDir: bundleDirectory, emptyOutDir: true }
+			build: { outDir: bundleDirectory, emptyOutDir: true, rollupOptions: { input: consumerPages.map((page) => join(consumerDirectory, page)) } }
 		});
 	} catch (failure) {
 		rmSync(workDirectory, { recursive: true, force: true });

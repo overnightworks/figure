@@ -1,7 +1,7 @@
 // The conformant synthetic room: a textured floor and a back wall, unlit, the wall drawn by two nodes. The bytes are written here and the check never runs.
 // Node reads this file with its types stripped (scripts/write_conformant_figure.mjs, scripts/measure_budget_figure.mjs), so it imports with the `.ts` extension.
 import { BUFFER_TARGET, BinaryPacker, componentType } from './figureModel.ts';
-import { buildCompressedImagePng, buildFigureTexturePng, buildGlb, figureTexture, imageSizesFilling, type GlbOptions } from './glbBuilder.ts';
+import { buildCompressedImagePng, buildFigureTexturePng, buildGlb, buildImagePng, figureTexture, imageSizesFilling, type GlbOptions, type Rgba } from './glbBuilder.ts';
 
 /** What gives the room its colour: a texture, vertex colours, or the floor textured and the wall painted in vertex colours. */
 export type RoomLook = 'both' | 'textured' | 'vertexColoured';
@@ -172,6 +172,11 @@ export function buildRoomGlb({ look, images, change, glb }: RoomVariant = {}): U
 	const parts = roomParts(look, images);
 	change?.(parts.json);
 	return buildGlb({ ...parts, ...glb });
+}
+
+/** A room whose floor and wall are one colour. */
+export function buildColouredRoomGlb(colour: Rgba): Uint8Array {
+	return buildRoomGlb({ look: 'textured', images: [buildImagePng(4, 2, colour)] });
 }
 
 /** A GLB of the conformant room padded in its binary chunk to exactly `size` bytes. */

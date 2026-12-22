@@ -7,3 +7,13 @@ reason = "The timed sounds of speak shape the mouth, and no app hands them to sp
 path = "src/figureMount.ts"
 item = "overnightworks/agents#1068"
 reason = "The room swap behind the handle's room, in-call change and room(null), waits for the member tool that changes or leaves the room; hopin calls room only for a late first room."
+
+[[code]]
+path = "src/look.ts"
+item = "overnightworks/hopin#1603"
+reason = "The look step waits for hopin's tile, which draws its figure through show and preload."
+
+[[code]]
+path = "src/lookStep.ts"
+item = "overnightworks/hopin#1602"
+reason = "The move to a next look has no second look until hopin hands a video look."

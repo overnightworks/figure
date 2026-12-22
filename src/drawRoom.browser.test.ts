@@ -1,32 +1,21 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { Mesh, type BufferGeometry, type Material, type Object3D, type Texture } from 'three';
-import { emulateReducedMotion, pixelAt, restorePageVisibility, setPageVisibility, nextFrame, settleMilliseconds } from '../tests/browserCanvas.js';
+import { edgeOf, emulateReducedMotion, green, isGreen, isRed, isTransparent, red, restorePageVisibility, setPageVisibility, nextFrame, settleMilliseconds } from '../tests/browserCanvas.js';
 import { cdp } from 'vitest/browser';
-import { buildImagePng, buildPng, type Rgba } from '../tests/glbBuilder.js';
-import { startFigureWatch, type FigureWatch, type Picture } from '../tests/figureWatch.js';
-import { buildRoomGlb } from '../tests/roomBuilder.js';
+import { buildPng } from '../tests/glbBuilder.js';
+import { startFigureWatch, type FigureWatch } from '../tests/figureWatch.js';
+import { buildColouredRoomGlb, buildRoomGlb } from '../tests/roomBuilder.js';
 import type { MountOptions } from './draw.js';
 import type { RoomLoad } from './figureMount.js';
 import { figureFraming } from './framings.js';
 import { figureSignal, type FigureSignal } from './signals.js';
 import { loadRoom } from './roomLoader.js';
 
-const green: Rgba = [30, 200, 40, 255];
-const red: Rgba = [200, 30, 40, 255];
 /** A room whose floor and wall are one colour, which is what a pixel the figure does not cover shows of it. */
-const roomOf = (colour: Rgba) => buildRoomGlb({ look: 'textured', images: [buildImagePng(4, 2, colour)] });
+const roomOf = buildColouredRoomGlb;
 /** A room that passes the check and whose image does not decode. */
 const undecodableRoom = () => buildRoomGlb({ look: 'textured', images: [buildPng(4, 2)] });
 const notARoom = () => new Uint8Array(4);
-
-/** How far the dominant channel of a pixel exceeds the others for it to count as that colour. */
-const dominance = 80;
-const isGreen = ([r, g, b, a]: readonly number[]) => a === 255 && g > r! + dominance && g > b! + dominance;
-const isRed = ([r, g, b, a]: readonly number[]) => a === 255 && r! > g! + dominance && r! > b! + dominance;
-const isTransparent = (pixel: readonly number[]) => pixel[3] === 0;
-
-/** The pixel at the left edge, in the middle of the picture, which the figure never covers. */
-const edgeOf = ({ pixels, width, height }: Picture) => pixelAt(pixels, width, height, 3, Math.floor(height / 2));
 
 const frames = 3;
 

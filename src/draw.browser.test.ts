@@ -3,7 +3,7 @@ import { cdp } from 'vitest/browser';
 import { buildConformantVrm, buildVrmGlbWithImages } from '../tests/figureFixtures.js';
 import { buildFigureTexturePng, buildPng } from '../tests/glbBuilder.js';
 import { buildRoomGlb } from '../tests/roomBuilder.js';
-import { centreOf, coversSomething, emulateReducedMotion, readPixels, restorePageVisibility, setPageVisibility, spotsOf, nextFrame, requestFrameOwn, useFakeFrameClock, type FrameClock } from '../tests/browserCanvas.js';
+import { centreOf, collectWindowErrors, coversSomething, loseContext, emulateReducedMotion, readPixels, restorePageVisibility, setPageVisibility, spotsOf, nextFrame, requestFrameOwn, useFakeFrameClock, type FrameClock } from '../tests/browserCanvas.js';
 import * as draw from './draw.js';
 import { mount, type FigureHandle } from './draw.js';
 import { figureSignal, type FigureSignal } from './signals.js';
@@ -193,18 +193,6 @@ describe('mount in a browser', () => {
 
 		expect(signalsBeforeResolve).toEqual([handle.signal]);
 	});
-
-	/** Collects the errors that reach the window until the returned `stop` runs, and keeps them from failing the test run. */
-	function collectWindowErrors(): { reported: unknown[]; stop: () => void } {
-		const reported: unknown[] = [];
-		const report = (event: ErrorEvent) => {
-			event.preventDefault();
-			event.stopImmediatePropagation();
-			reported.push(event.error);
-		};
-		window.addEventListener('error', report, { capture: true });
-		return { reported, stop: () => window.removeEventListener('error', report, { capture: true }) };
-	}
 
 	it('resolves when the app\'s signal callback throws and reports the error to the window', async () => {
 		const { reported, stop } = collectWindowErrors();
@@ -730,17 +718,6 @@ async function emulateDevicePixelRatio(ratio: number): Promise<void> {
 		deviceScaleFactor: ratio,
 		mobile: false
 	});
-}
-
-/**
- * Makes the canvas's context lost, as a GPU reset does, and gives the extension that restores it: a lost context gives no
- * extensions, so the restore uses this one. The browser delivers the loss event in a later task.
- */
-function loseContext(canvas: HTMLCanvasElement): WEBGL_lose_context {
-	const extension = canvas.getContext('webgl2')?.getExtension('WEBGL_lose_context');
-	if (!extension) throw new Error('the canvas has no WEBGL_lose_context extension');
-	extension.loseContext();
-	return extension;
 }
 
 describe('the drawing export', () => {

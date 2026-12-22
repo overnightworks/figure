@@ -23,9 +23,9 @@ analyses in the audio itself.
 
 ## For whom today
 
-- The app that shows an agent: hopin's agent tile. It takes figure, hands it a
-  file and an audio source, and shows its own symbol whenever figure says it
-  cannot draw.
+- An app that shows an agent, such as hopin's agent tile. It hands figure the
+  agent's looks, each as a path of its own, and the agent's voice, and shows its
+  own symbol until figure says a look is shown, and again when it ends.
 - personas, whose release check runs the profile checks on each agent's figure
   file and room before the agent ships.
 - agents, which reads figure's vocabulary of gesture, framing and mood names to
@@ -41,8 +41,11 @@ analyses in the audio itself.
 - Not video: it draws in each browser and sends no stream. An agent's live
   video look comes from the video service, and the figure is that look's
   fallback.
-- Not a server: it fetches, stores and serves no file, and talks to no network.
-- Not an app: it draws no fallback and no tile. Its app owns those.
+- Not a server: it stores and serves no file. It reaches the network only
+  through its app's own paths: it fetches a figure, its clips and its room from
+  them.
+- Not an app: it draws no symbol and no tile; its app owns those. It owns the
+  fallback between an agent's looks.
 - Not trusting: a figure file is untrusted input, and no code from it runs.
 
 How it is built is in [ARCHITECTURE.md](ARCHITECTURE.md).
