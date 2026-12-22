@@ -144,7 +144,10 @@ describe('a figure look through show', { timeout: 60_000 }, () => {
 		expect(host.getAttributeNames()).toEqual(attributesBefore);
 	});
 
-	it('draws the first picture in the framing given before the mount, and eases to the ones given while it mounts and after', async () => {
+	it.each([
+		['while the figure mounts', true],
+		['as soon as the look tells shown', false]
+	])('draws the first picture in the framing given before the mount, and eases to one given %s and to a later one', async (_, whileMounting) => {
 		scriptFetch({ [figurePath]: buildConformantVrm() });
 		const face = await eyeSpanMountedIn(watch, figureFraming.face);
 		const upperBody = await eyeSpanMountedIn(watch, figureFraming.upperBody);
@@ -154,15 +157,17 @@ describe('a figure look through show', { timeout: 60_000 }, () => {
 			if (report.state !== 'shown') return;
 			const canvas = host.querySelector('canvas')!;
 			firstSpan = eyeSpan(spotsOf(readPixels(canvas), canvas.width, canvas.height));
+			if (!whileMounting) look.step.frame(figureFraming.upperBody);
 		});
 		look.step.frame(figureFraming.face);
 		const canvas = await canvasAppears(look.host);
-		look.step.frame(figureFraming.upperBody);
+		if (whileMounting) look.step.frame(figureFraming.upperBody);
+		// The figure's frames are stepped from before its loop starts, so no frame of the page eases past what the steps read.
+		await watch.takeOverFrames();
 		await look.reported(shown(figureLookOf));
 		expect(Math.abs(firstSpan! - face)).toBeLessThanOrEqual(sameFramingPixels);
 
 		await loopStarted(canvas);
-		await watch.takeOverFrames();
 		const toUpperBody = await eyeSpansUntil(watch, canvas, (span) => span <= upperBody + sameFramingPixels);
 		expect(toUpperBody.some((span) => span < face - sameFramingPixels && span > upperBody + sameFramingPixels)).toBe(true);
 

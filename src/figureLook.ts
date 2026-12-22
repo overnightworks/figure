@@ -1,5 +1,5 @@
 import type { FigureLook, LookEnd } from './lookOptions.js';
-import type { LookFacts, LookStart } from './lookStep.js';
+import type { LookAttempt, LookFacts, LookStart } from './lookStep.js';
 import type { FigureHandle } from './mountOptions.js';
 import { figureSignal } from './signals.js';
 
@@ -33,25 +33,31 @@ async function fetchClips(paths: FigureLook['gestures'], waiting: AbortControlle
 	return Object.fromEntries(clips.flat());
 }
 
-/** Fetches the room at `path`, which the figure never waits for, and hands its bytes to `arrived`; a room that does not come shows none. */
-function fetchRoom(path: string, signal: AbortSignal, arrived: (bytes: Uint8Array) => void): void {
+/** Fetches the room at `path`, which the figure never waits for, and hands its bytes to `arrived`; no path, or a room that does not come, shows none. */
+function fetchRoom(path: string | undefined, signal: AbortSignal, arrived: (bytes: Uint8Array) => void): void {
+	if (path === undefined) return;
 	void fetchBytes(path, signal).then(arrived, () => undefined);
 }
 
 /**
- * Calls `then` once the viewport has reported `canvas`. A figure's loop starts at the first report of its own observer, which `mount` made
- * before this one and which therefore reports first; a framing handed over before that is drawn with no ease.
+ * The `frame` verb of the figure mounted on `canvas`: it hands the figure the kept framing once its loop has started, and each later one as
+ * it comes. The loop starts at the first report of the viewport observer `mount` made on the canvas, which reports before this one; a
+ * framing that reaches the figure before that is drawn with no ease.
  */
-function onceViewportReports(canvas: HTMLCanvasElement, then: () => void): void {
+function framingOnceLooping(figure: FigureHandle, canvas: HTMLCanvasElement, facts: LookFacts): LookAttempt['frame'] {
+	let looping = false;
 	new IntersectionObserver((_, observer) => {
 		observer.disconnect();
-		then();
+		looping = true;
+		if (facts.framing !== undefined) figure.frame(facts.framing);
 	}).observe(canvas);
+	return (name) => {
+		if (looping) figure.frame(name);
+	};
 }
 
-/** Hands the figure mounted on `canvas` in the framing `mountedIn` what the app said while it mounted; it drops the room it already has. */
-function handOver(figure: FigureHandle, canvas: HTMLCanvasElement, mountedIn: LookFacts['framing'], facts: LookFacts, room: Uint8Array | undefined): void {
-	if (facts.framing !== mountedIn) onceViewportReports(canvas, () => figure.frame(facts.framing!));
+/** Hands the mounted figure what the app said while it mounted, but the framing; it drops the room it already has. */
+function handOver(figure: FigureHandle, facts: LookFacts, room: Uint8Array | undefined): void {
 	if (room !== undefined) figure.room(room);
 	figure.listen(facts.speaker);
 	figure.speak(facts.sentence);
@@ -68,6 +74,7 @@ export function figureLookWith(load: DrawingLoad): LookStart {
 		const awaitingClips = new AbortController();
 		let canvas: HTMLCanvasElement | undefined;
 		let figure: FigureHandle | undefined;
+		let frame: LookAttempt['frame'] | undefined;
 		let over = false;
 
 		const release = () => {
@@ -84,19 +91,16 @@ export function figureLookWith(load: DrawingLoad): LookStart {
 		};
 		const draw = async () => {
 			let roomBytes: Uint8Array | undefined;
-			if (look.room !== undefined) {
-				fetchRoom(look.room, fetching.signal, (bytes) => {
-					roomBytes = bytes;
-					figure?.room(bytes);
-				});
-			}
+			fetchRoom(look.room, fetching.signal, (bytes) => {
+				roomBytes = bytes;
+				figure?.room(bytes);
+			});
 			const [bytes, gestures, { mount }] = await Promise.all([fetchBytes(look.path, fetching.signal), fetchClips(look.gestures, awaitingClips), load()]);
 			if (over) return;
 			canvas = host.appendChild(document.createElement('canvas'));
-			const framing = facts.framing;
 			const mounted = await mount(canvas, bytes, {
 				gestures,
-				framing,
+				framing: facts.framing,
 				room: roomBytes,
 				onSignal: (signal) => {
 					if (signal !== figureSignal.drawn) end(signal);
@@ -105,7 +109,8 @@ export function figureLookWith(load: DrawingLoad): LookStart {
 			// The one branch that frees a figure whose mount resolved after its look was over, by an ending or by a stop.
 			if (over) return mounted.dispose();
 			figure = mounted;
-			handOver(mounted, canvas, framing, facts, roomBytes);
+			handOver(mounted, facts, roomBytes);
+			frame = framingOnceLooping(mounted, canvas, facts);
 			tell.shown();
 		};
 		draw().catch(() => end('unloaded'));
@@ -117,7 +122,7 @@ export function figureLookWith(load: DrawingLoad): LookStart {
 			listen: (speaker) => figure!.listen(speaker),
 			speak: (sentence) => figure!.speak(sentence),
 			gesture: (name) => figure!.gesture(name),
-			frame: (name) => figure!.frame(name)
+			frame: (name) => frame!(name)
 		};
 	};
 }
