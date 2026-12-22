@@ -6,7 +6,7 @@ import { mountWithLoads, type ClipLoad, type RoomLoad } from '../src/figureMount
 import { loadRoom } from '../src/roomLoader.js';
 import { buildConformantVrm } from './figureFixtures.js';
 import { slowMedianMilliseconds } from '../src/frameTimeGuard.js';
-import { coversSomething, readPixels, spotsOf, featuresOfStep, takeOverFrames, type FaceFeature, type FrameClock, type Spot, nextFrame, requestFrameOwn } from './browserCanvas.js';
+import { coversSomething, eyeSpan, isRaised, readPixels, spotsOf, featuresOfStep, takeOverFrames, type FaceFeature, type FrameClock, type Spot, nextFrame, requestFrameOwn } from './browserCanvas.js';
 import { seededRandom } from './figureMotionWatch.js';
 
 /** The milliseconds a frame lasts when the watch makes the frames slow: far past what the frame-time guard keeps. */
@@ -22,6 +22,25 @@ export interface Picture {
 	readonly pixels: Uint8Array;
 }
 
+/** The steps of 60 Hz watched after a change of framing, enough seconds for it to arrive. */
+const arrivalSteps = 8 * 60;
+/** The figure's own seconds a framing may take to settle. */
+const settleSeconds = 8;
+/** How far the eye span may move between two pictures for a framing to count as arrived. */
+const settledPixels = 1;
+
+/** Resolves on the page's frame after the viewport observer reports `canvas` in view, by when the loop of a figure drawn on it has started: the figure's own observer reports with this one, in no set order. */
+export function loopStarted(canvas: HTMLCanvasElement): Promise<void> {
+	return new Promise((resolve) => {
+		const observer = new IntersectionObserver((entries) => {
+			if (entries.at(-1)?.isIntersecting !== true) return;
+			observer.disconnect();
+			requestFrameOwn.call(window, () => resolve());
+		});
+		observer.observe(canvas);
+	});
+}
+
 /** A figure the watch mounted, with the canvas it is drawn on. */
 export interface WatchedFigure {
 	readonly canvas: HTMLCanvasElement;
@@ -31,6 +50,8 @@ export interface WatchedFigure {
 export interface FigureWatch {
 	/** Mounts a 200 by 250 pixel canvas into the page and draws the figure of `bytes` on it, with the mount `options`; with `load` the parse of a clip's bytes is `load` and with `loadRoomBytes` the parse of a room's, otherwise they are figure's own. */
 	mountFigure(bytes?: Uint8Array, options?: MountOptions, load?: ClipLoad, loadRoomBytes?: RoomLoad): Promise<WatchedFigure>;
+	/** Watches `canvas`, which something else made and draws on, and keeps the picture it holds now, so call it in the task that drew the first one. */
+	watchCanvas(canvas: HTMLCanvasElement): void;
 	/** The picture the first frame drawn after this call shows on `canvas`, with no frames waited for beyond it. */
 	pictureOfNextFrame(canvas: HTMLCanvasElement): Promise<Picture>;
 	/** The face features of the next picture `canvas` shows after the frames the watch has seen by now, read in the task that drew it. */
@@ -116,22 +137,23 @@ export function startFigureWatch(slowFrames = false): FigureWatch {
 		requestFrameOwn.call(window, (time) => {
 			callback(frameClock.hand(time));
 			frames++;
-			canvases.forEach(readIfDrawn);
+			canvases.forEach((canvas) => keepIfDrawn(shown, canvas));
 		});
-
-	const readIfDrawn = (canvas: HTMLCanvasElement) => keepIfDrawn(shown, canvas);
 
 	const steppedFrames = async () => (steppedClock ??= await takeOverFrames(frameClock.milliseconds));
 
 	return {
 		async mountFigure(bytes = buildConformantVrm(), options, load, loadRoomBytes) {
 			const canvas = appendWatchCanvas();
-			canvases.push(canvas);
 			const handle = await mountFigureOn(canvas, bytes, options, load, loadRoomBytes);
 			// The figure draws once before `mount` returns; the buffer still holds that first frame in the task that drew it.
-			readIfDrawn(canvas);
+			this.watchCanvas(canvas);
 			handles.push(handle);
 			return { canvas, handle };
+		},
+		watchCanvas(canvas) {
+			canvases.push(canvas);
+			keepIfDrawn(shown, canvas);
 		},
 		async featuresNow(canvas) {
 			const after = frames + 2;
@@ -158,4 +180,58 @@ export function startFigureWatch(slowFrames = false): FigureWatch {
 			canvases.splice(0).forEach((canvas) => canvas.remove());
 		}
 	};
+}
+
+/** The eye span of the picture a figure mounted in `framing` shows once it has stopped changing; a picture without both eyes (a blink) is skipped, and the wait counts the figure's own seconds. The figure ends and its canvas leaves the page, so the canvases a test mounts next stay in the viewport, where a figure draws. */
+export async function eyeSpanMountedIn(watch: FigureWatch, framing?: unknown): Promise<number> {
+	const { canvas, handle } = await watch.mountFigure(undefined, { framing: framing as MountOptions['framing'] });
+	try {
+		const start = watch.figureSeconds();
+		let previous: number | undefined;
+		while (watch.figureSeconds() - start < settleSeconds) {
+			const span = eyeSpan(await watch.featuresNow(canvas));
+			if (span !== undefined && previous !== undefined && Math.abs(span - previous) <= settledPixels) return span;
+			previous = span;
+		}
+		throw new Error(`the eye span did not settle within ${settleSeconds} figure seconds`);
+	} finally {
+		handle.dispose();
+		canvas.remove();
+	}
+}
+
+/** The eye span of the next picture `canvas` shows that has eyes: a picture without both eyes has no span, so it is waited past. */
+export async function eyeSpanNow(watch: FigureWatch, canvas: HTMLCanvasElement): Promise<number> {
+	for (;;) {
+		const span = eyeSpan(await watch.featuresNow(canvas));
+		if (span !== undefined) return span;
+	}
+}
+
+/** The eye spans of the pictures the figure draws in steps of 60 Hz until one satisfies `arrived`; a picture without both eyes (a blink) is skipped, and a figure that does not arrive within 8 s of steps fails. */
+export async function eyeSpansUntil(watch: FigureWatch, canvas: HTMLCanvasElement, arrived: (span: number) => boolean): Promise<number[]> {
+	const spans: number[] = [];
+	for (let step = 0; step < arrivalSteps; step++) {
+		const span = eyeSpan(await watch.featuresOfNextStep(canvas));
+		if (span === undefined) continue;
+		spans.push(span);
+		if (arrived(span)) return spans;
+	}
+	throw new Error(`the eye span did not arrive within ${arrivalSteps} steps`);
+}
+
+/** The features of the last picture `canvas` shows over the next `seconds` of the figure's time, which falls behind the page's on a slow runner. */
+export async function featuresAfter(watch: FigureWatch, canvas: HTMLCanvasElement, seconds: number): Promise<Record<FaceFeature, Spot[]>> {
+	const start = watch.figureSeconds();
+	let features = await watch.featuresOfNextFrame(canvas);
+	while (watch.figureSeconds() - start < seconds) features = await watch.featuresOfNextFrame(canvas);
+	return features;
+}
+
+/** Whether any picture over the next `seconds` of the figure's time shows an arm raised above where `resting` shows it. */
+export async function raisedWithin(watch: FigureWatch, canvas: HTMLCanvasElement, resting: Record<FaceFeature, Spot[]>, seconds: number): Promise<boolean> {
+	const start = watch.figureSeconds();
+	let raised = false;
+	while (watch.figureSeconds() - start < seconds) raised = isRaised(await watch.featuresOfNextFrame(canvas), resting) || raised;
+	return raised;
 }

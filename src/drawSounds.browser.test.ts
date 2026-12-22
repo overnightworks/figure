@@ -1,6 +1,6 @@
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
-import { cdp, userEvent } from 'vitest/browser';
-import { emulateReducedMotion } from '../tests/browserCanvas.js';
+import { cdp } from 'vitest/browser';
+import { activatePage, emulateReducedMotion } from '../tests/browserCanvas.js';
 import { startFigureWatch, type FigureWatch } from '../tests/figureWatch.js';
 import { flattenedRows, mouthReader, openedRows, rowsPerShiftedPixel, stillPictures, swayRows, type MouthPicture } from '../tests/mouthReader.js';
 import { syntheticSequence, type SyntheticSequence } from '../tests/syntheticVoice.js';
@@ -24,10 +24,7 @@ describe('a figure whose agent speaks with sounds', () => {
 
 	beforeEach(async () => {
 		watch = startFigureWatch();
-		const button = document.createElement('button');
-		document.body.append(button);
-		await userEvent.click(button);
-		button.remove();
+		await activatePage();
 	});
 
 	afterEach(async () => {

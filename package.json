@@ -28,6 +28,10 @@
       "types": "./dist/draw.d.ts",
       "default": "./dist/draw.js"
     },
+    "./look": {
+      "types": "./dist/look.d.ts",
+      "default": "./dist/look.js"
+    },
     "./vocabulary.json": "./dist/figure-vocabulary.json"
   },
   "scripts": {
