@@ -9,6 +9,8 @@ export interface LookNetwork {
 	requested(path: string): boolean;
 	/** Whether the request for `path` was aborted. */
 	aborted(path: string): boolean;
+	/** To which origins the request for `path` carries the page's cookies, or `undefined` when it has not been requested. */
+	credentials(path: string): RequestCredentials | undefined;
 }
 
 /** An answer the test gives when it chooses: the path hands out `bytes`, which resolve with what `answer` is called with. */
@@ -21,13 +23,13 @@ export function heldAnswer(): { bytes: Promise<Uint8Array>; answer(bytes: Uint8A
 /** Scripts the page's `fetch` for the paths of `answers`; `vi.restoreAllMocks` gives the browser's own back. */
 export function scriptFetch(answers: Readonly<Record<string, Answer>>): LookNetwork {
 	const fetchOwn = window.fetch.bind(window);
-	const signals = new Map<string, AbortSignal>();
+	const requests = new Map<string, Request>();
 	vi.spyOn(window, 'fetch').mockImplementation((input, init) => {
 		const path = String(input);
 		const answer = answers[path];
 		if (answer === undefined) return fetchOwn(input, init);
 		const signal = init!.signal!;
-		signals.set(path, signal);
+		requests.set(path, new Request(path, init));
 		return new Promise((resolve, reject) => {
 			signal.addEventListener('abort', () => reject(signal.reason));
 			if (answer === 'offline') reject(new TypeError('Failed to fetch'));
@@ -36,7 +38,8 @@ export function scriptFetch(answers: Readonly<Record<string, Answer>>): LookNetw
 		});
 	});
 	return {
-		requested: (path) => signals.has(path),
-		aborted: (path) => signals.get(path)?.aborted === true
+		requested: (path) => requests.has(path),
+		aborted: (path) => requests.get(path)?.signal.aborted === true,
+		credentials: (path) => requests.get(path)?.credentials
 	};
 }

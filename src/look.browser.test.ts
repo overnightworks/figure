@@ -390,6 +390,14 @@ describe('a figure look through show', { timeout: 60_000 }, () => {
 		expect(look.reports).toEqual([shown(lookWithRoom)]);
 	});
 
+	it('asks for its file, clips and room with the page cookies going to its own origin only', async () => {
+		const network = scriptFetch({ [figurePath]: 'never', [clipPath]: 'never', [roomPath]: 'never' });
+		showLooks([{ ...figureLookOf, gestures: { wave: clipPath }, room: roomPath }]);
+		await vi.waitFor(() => expect(network.requested(clipPath)).toBe(true));
+
+		expect([figurePath, clipPath, roomPath].map((path) => network.credentials(path))).toEqual(['same-origin', 'same-origin', 'same-origin']);
+	});
+
 	it('stops the fetches and leaves no canvas when disposed while the file is fetched', async () => {
 		const network = scriptFetch({ [figurePath]: 'never', [clipPath]: 'never', [roomPath]: 'never' });
 		const look = showLooks([{ ...figureLookOf, gestures: { wave: clipPath }, room: roomPath }]);
