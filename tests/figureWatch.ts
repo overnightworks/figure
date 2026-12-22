@@ -29,13 +29,13 @@ const settleSeconds = 8;
 /** How far the eye span may move between two pictures for a framing to count as arrived. */
 const settledPixels = 1;
 
-/** Resolves once the viewport observer reports `canvas` in view, so the loop of a figure drawn on it has started: an observer made after the figure's reports with it. */
+/** Resolves on the page's frame after the viewport observer reports `canvas` in view, by when the loop of a figure drawn on it has started: the figure's own observer reports with this one, in no set order. */
 export function loopStarted(canvas: HTMLCanvasElement): Promise<void> {
 	return new Promise((resolve) => {
 		const observer = new IntersectionObserver((entries) => {
 			if (entries.at(-1)?.isIntersecting !== true) return;
 			observer.disconnect();
-			resolve();
+			requestFrameOwn.call(window, () => resolve());
 		});
 		observer.observe(canvas);
 	});

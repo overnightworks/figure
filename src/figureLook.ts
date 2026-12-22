@@ -41,15 +41,17 @@ function fetchRoom(path: string | undefined, signal: AbortSignal, arrived: (byte
 
 /**
  * The `frame` verb of the figure mounted on `canvas`: it hands the figure the kept framing once its loop has started, and each later one as
- * it comes. The loop starts at the first report of the viewport observer `mount` made on the canvas, which reports before this one; a
- * framing that reaches the figure before that is drawn with no ease.
+ * it comes; a framing that reaches a figure before that is drawn with no ease. The loop starts when the viewport observer `mount` made on
+ * the canvas reports. Observers report together but in no set order, so only the animation frame after another one's report is past it.
  */
 function framingOnceLooping(figure: FigureHandle, canvas: HTMLCanvasElement, facts: LookFacts): LookAttempt['frame'] {
 	let looping = false;
 	new IntersectionObserver((_, observer) => {
 		observer.disconnect();
-		looping = true;
-		if (facts.framing !== undefined) figure.frame(facts.framing);
+		requestAnimationFrame(() => {
+			looping = true;
+			if (facts.framing !== undefined) figure.frame(facts.framing);
+		});
 	}).observe(canvas);
 	return (name) => {
 		if (looping) figure.frame(name);
