@@ -18,7 +18,9 @@ describe('the draw of a thinking pose', () => {
 		expect(names.filter((name) => name === 'down').length).toBeGreaterThan(60);
 	});
 
-	it('gives the last pose for a source at the top of its range', () => {
-		expect(drawThinkingPose(() => 0.9999999999999999, even, null)).toBe(thinkingPoseNames.at(-1));
+	it('gives the last pose for a source at the top of its range, where rounding leaves no pose below zero', () => {
+		const uneven: PosePreference = { up: 0.8, aside: 0.4, chin: 1.2, down: 1.2 };
+
+		expect(drawThinkingPose(() => 0.9999999999999999, uneven, null)).toBe(thinkingPoseNames.at(-1));
 	});
 });
