@@ -398,6 +398,21 @@ describe('a figure look through show', { timeout: 60_000 }, () => {
 		expect([figurePath, clipPath, roomPath].map((path) => network.credentials(path))).toEqual(['same-origin', 'same-origin', 'same-origin']);
 	});
 
+	it('keeps waiting for a file that never answers, however long, and reports nothing', async () => {
+		const network = scriptFetch({ [figurePath]: 'never' });
+		vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout'] });
+		const look = showLooks([figureLookOf]);
+		await Promise.resolve();
+		expect(network.requested(figurePath)).toBe(true);
+
+		vi.advanceTimersByTime(60 * 60 * 1000);
+		vi.useRealTimers();
+		await nextFrame();
+
+		expect(network.aborted(figurePath)).toBe(false);
+		expect(look.reports).toEqual([]);
+	});
+
 	it('stops the fetches and leaves no canvas when disposed while the file is fetched', async () => {
 		const network = scriptFetch({ [figurePath]: 'never', [clipPath]: 'never', [roomPath]: 'never' });
 		const look = showLooks([{ ...figureLookOf, gestures: { wave: clipPath }, room: roomPath }]);
