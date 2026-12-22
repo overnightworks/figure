@@ -309,6 +309,22 @@ describe('a figure driven by the host', () => {
 		expectNear(await noseUntil(canvas, (nose) => isNear(nose, resting)), resting);
 	});
 
+	it('keeps looking at the old speaker for a moment after another is listened to, then turns to the new one', async () => {
+		// Numbers near the top of the source give the longest reaction, 0.7 s.
+		drawNear(0.999);
+		const { canvas, handle } = await mountFigure();
+		const resting = await noseNow(canvas);
+		handle.listen(speakerAt(farLeft, level));
+		await noseUntil(canvas, (nose) => nose.x < resting.x - turnedPixels.side);
+		const settled = await noseAfter(canvas, frames + settlingFrames);
+
+		handle.listen(speakerAt(farRight, level));
+		const waiting = await noseAfter(canvas, frames + settlingFrames / 2);
+
+		expect(Math.abs(waiting.x - settled.x)).toBeLessThan(backPixels);
+		expectTurnedTo(await noseUntil(canvas, (nose) => nose.x > resting.x + turnedPixels.side), resting, 1);
+	});
+
 	it('follows an element that moves, with no call', async () => {
 		const { canvas, handle } = await mountFigure();
 		const resting = await noseNow(canvas);
