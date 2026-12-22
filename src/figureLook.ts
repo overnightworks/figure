@@ -21,8 +21,10 @@ async function fetchBytes(path: string, signal: AbortSignal): Promise<Uint8Array
 /** The bytes of the clips that come before `waiting` aborts, which it does here at the end of the wait; a clip that does not come is left out. */
 async function fetchClips(paths: FigureLook['gestures'], waiting: AbortController) {
 	const timer = setTimeout(() => waiting.abort(), clipWaitMilliseconds);
+	// An entry may hold `undefined`, which `fetch` would request as the relative URL of that name.
+	const named = Object.entries(paths ?? {}).filter(([, path]) => path !== undefined);
 	const clips = await Promise.all(
-		Object.entries(paths ?? {}).map(([name, path]) =>
+		named.map(([name, path]) =>
 			fetchBytes(path, waiting.signal).then(
 				(bytes) => [[name, bytes] as const],
 				() => []

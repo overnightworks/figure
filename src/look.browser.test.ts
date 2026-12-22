@@ -338,6 +338,16 @@ describe('a figure look through show', { timeout: 60_000 }, () => {
 		expect(await raisedWithin(watch, look.canvas(), resting, 1.5)).toBe(true);
 	});
 
+	it('requests nothing for a gesture entry whose path is undefined, and shows the figure', async () => {
+		const network = scriptFetch({ [figurePath]: buildConformantVrm(), undefined: 404 });
+		const lookWithoutClip: FigureLook = { ...figureLookOf, gestures: { wave: undefined } };
+		const look = showLooks([lookWithoutClip]);
+
+		await look.reported(shown(lookWithoutClip));
+
+		expect(network.requested('undefined')).toBe(false);
+	});
+
 	/** Waits until the picture of `canvas` shows the room's colour where the figure never covers it. */
 	async function roomShows(canvas: HTMLCanvasElement): Promise<void> {
 		await vi.waitFor(async () => expect(isGreen(edgeOf(await watch.pictureOfNextFrame(canvas)))).toBe(true), { timeout: 30_000 });
