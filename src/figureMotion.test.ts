@@ -438,6 +438,14 @@ describe('figures that differ in manner', () => {
 			expect(easeRateAt(heard.map((pose) => pose.trunkLean), frame)).toBeCloseTo(easing.lean * pace, 3);
 		}
 	});
+
+	it.each(['up', 'aside', 'down'] as const)('take the pose their manner prefers, %s, where an even preference would give the chin', (favourite) => {
+		// The manner draws the reaction, the pace, the nod's size and spacing and then each pose's preference; all later draws are middling.
+		const draws = [0.5, 0.5, 0.5, 0.5, ...poseNames.map((name) => (name === favourite ? 0.999999 : 0))];
+		const poses = watch(600, () => thinking, false, () => null, () => null, () => draws.shift() ?? 0.5);
+
+		expect(poseOf(poses.at(-1)!)).toBe(favourite);
+	});
 });
 
 describe('the figure motion before a state has waited its reaction', () => {
