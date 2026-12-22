@@ -77,7 +77,7 @@ export interface FigurePose {
 	readonly mouth: VowelWeights;
 	/** The look-at's angles in degrees. */
 	readonly look: { readonly yaw: number; readonly pitch: number };
-	/** The base pose of the arms, absolute: both lowered at rest, and while the figure thinks the right hand at the chin, by the raised hand's weight less the share of the gesture that plays. */
+	/** The base pose of the arms, absolute: both lowered at rest, and the right hand on its way to the chin while a thought has raised it, by the raised hand's weight less the share of the gesture that plays. */
 	readonly arms: Arms;
 	/** What the shoulders add to their rest, a delta: they rise and fall with the breath and take the moods' lean. */
 	readonly shoulders: Shoulders;
@@ -317,6 +317,28 @@ function createThought(random: () => number, own: Manner): ThoughtMotion {
 	};
 }
 
+/** What a thought's pose adds to the figure in one frame: the eased turn and trunk lean, and the raised hand's weight. */
+interface ThoughtBlend {
+	advance(step: number, thought: ShownThought | null, reducedMotion: boolean): { readonly turn: Turn; readonly lean: number; readonly handWeight: number };
+}
+
+/** The pose's turn, lean and hand ease in while a thought shows and out once it is gone, at the figure's `pace`. */
+function createThoughtBlend(pace: number): ThoughtBlend {
+	let turn = restTurn;
+	let lean = 0;
+	let handWeight = 0;
+	return {
+		advance(step, thought, reducedMotion) {
+			const ease = (value: number, goal: number) => easeToward(value, goal, easing.thinking * pace, step, reducedMotion);
+			const goal = thought?.pose.posture ?? restTurn;
+			turn = { yaw: ease(turn.yaw, goal.yaw), pitch: ease(turn.pitch, goal.pitch), roll: ease(turn.roll, goal.roll) };
+			lean = ease(lean, thought?.pose.trunkLean ?? 0);
+			handWeight = ease(handWeight, thought?.handUp ? 1 : 0);
+			return { turn, lean, handWeight };
+		}
+	};
+}
+
 interface AttentionMotion {
 	advance(step: number, speaker: SpeakerOffset | null, reducedMotion: boolean): SpeakerOffset | null;
 }
@@ -529,15 +551,13 @@ export function createFigureMotion(idleRandom: () => number, stateRandom: () => 
 	const idle = createIdleMotion(idleRandom);
 	const own = drawManner(stateRandom);
 	const thoughts = createThought(stateRandom, own);
+	const thoughtBlend = createThoughtBlend(own.pace);
 	const attention = createAttention(stateRandom, own);
 	const nodding = createNod(stateRandom, own);
 	const mouthMotion = createMouth();
 	const moodMotion = createMood();
 	const gestureMotion = createGestureMotion(clipOf);
 	const gazeMotion = createGazeMotion(own.pace, idle.blinkWithGazeShift);
-	let thoughtTurn: Turn = restTurn;
-	let thoughtLean = 0;
-	let handWeight = 0;
 	let leanWeight = 0;
 	let armGiven = 0;
 
@@ -546,7 +566,6 @@ export function createFigureMotion(idleRandom: () => number, stateRandom: () => 
 		advance(facts, elapsedSeconds, reducedMotion, speaker, mouth) {
 			const step = Math.min(elapsedSeconds, longestStepSeconds);
 			const base = idle.advance(elapsedSeconds, reducedMotion);
-			const ease = (value: number, goal: number, rate: number) => easeToward(value, goal, rate * own.pace, step, reducedMotion);
 			const thought = thoughts.advance(step, facts.thinking && !facts.speaking, reducedMotion);
 			const attended = attention.advance(step, speaker, reducedMotion);
 			const heard = facts.speaking || thought !== null ? null : attended;
@@ -559,11 +578,8 @@ export function createFigureMotion(idleRandom: () => number, stateRandom: () => 
 			const gaze = gazeMotion.advance(gazeFor(thought?.pose, heard, base.glance), state, step, reducedMotion);
 			const jump = jumpShare(thought !== null, facts.speaking);
 			const breathShare = base.breath / breathLean;
-			const turnGoal = thought?.pose.posture ?? restTurn;
-			thoughtTurn = { yaw: ease(thoughtTurn.yaw, turnGoal.yaw, easing.thinking), pitch: ease(thoughtTurn.pitch, turnGoal.pitch, easing.thinking), roll: ease(thoughtTurn.roll, turnGoal.roll, easing.thinking) };
-			thoughtLean = ease(thoughtLean, thought?.pose.trunkLean ?? 0, easing.thinking);
-			handWeight = ease(handWeight, thought?.handUp ? 1 : 0, easing.thinking);
-			leanWeight = ease(leanWeight, listening ? 1 : 0, easing.lean);
+			const thinking = thoughtBlend.advance(step, thought, reducedMotion);
+			leanWeight = easeToward(leanWeight, listening ? 1 : 0, easing.lean * own.pace, step, reducedMotion);
 			const gesture = gestureMotion.advance(step, reducedMotion);
 			// The share a gesture took from the chin returns at the thinking rate when none plays, also once the page lifts reduced motion mid-return, not in one frame.
 			armGiven = gesture === null ? easeToward(armGiven, 0, easing.thinking, step, false) : armShare(gesture.clip, gesture.seconds);
@@ -575,13 +591,13 @@ export function createFigureMotion(idleRandom: () => number, stateRandom: () => 
 					pitch: -gaze.head.pitch * radiansPerDegree * headShare.pitch + leanWeight * listeningLean.head + base.sway.pitch + voice.headPitch,
 					roll: base.sway.roll
 				},
-				posture: { yaw: thoughtTurn.yaw, pitch: thoughtTurn.pitch + nodPitch + mood.head, roll: thoughtTurn.roll + mood.roll },
-				trunkLean: leanWeight * listeningLean.trunk + thoughtLean,
+				posture: { yaw: thinking.turn.yaw, pitch: thinking.turn.pitch + nodPitch + mood.head, roll: thinking.turn.roll + mood.roll },
+				trunkLean: leanWeight * listeningLean.trunk + thinking.lean,
 				mood: mood.weights,
 				moodTrunk: { spine: mood.chest * trunkShare.spine, chest: mood.chest * trunkShare.chest },
 				mouth: moodShown ? scaled(voice.weights, mouthUnderMood.factor) : voice.weights,
 				look: { yaw: clamp(gaze.eyes.yaw * lookGain + jump * base.eyes.yaw, lookReachDegrees), pitch: clamp(gaze.eyes.pitch * lookGain + jump * base.eyes.pitch, lookReachDegrees) },
-				arms: baseArms(breathShare, handWeight, armGiven, gesture === null),
+				arms: baseArms(breathShare, thinking.handWeight, armGiven, gesture === null),
 				shoulders: shoulderDeltas(breathShare, mood.shoulder * shoulderShare),
 				gesture
 			};
