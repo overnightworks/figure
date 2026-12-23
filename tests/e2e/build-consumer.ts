@@ -7,7 +7,7 @@ import { build } from 'vite';
 
 const consumerSource = join(dirname(fileURLToPath(import.meta.url)), 'consumer');
 const repositoryRoot = resolve(consumerSource, '../../..');
-/** The consumer's pages: one that checks and mounts, one that imports only the look step. */
+/** The consumer's pages: one that only checks, one that shows a figure through the look step. */
 const consumerPages = ['index.html', 'look.html'];
 
 /** Packs the working tree into `directory` as pnpm does for a release and returns the tarball's path. */
