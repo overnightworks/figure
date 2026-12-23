@@ -1,7 +1,7 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { cdp } from 'vitest/browser';
 import { armTop, centreOf, coversSomething, raisedPixels, emulateReducedMotion, nextFrame, readPixels, restorePageVisibility, setPageVisibility, spotsOf, steppedFrameMilliseconds, takeOverFrames, type FaceFeature, type FrameClock, type Spot } from '../tests/browserCanvas.js';
-import { startFigureWatch, type FigureWatch } from '../tests/figureWatch.js';
+import { chinPoseShare, drawNear, startFigureWatch, type FigureWatch } from '../tests/figureWatch.js';
 import { WebGLRenderer, type Object3D } from 'three';
 import { VRMUtils, type VRM, type VRMHumanBoneName } from '@pixiv/three-vrm';
 import { conformantTrack, identity, type ClipTrack, type Quaternion } from '../tests/clipBuilder.js';
@@ -115,6 +115,7 @@ describe('a figure whose agent waves', { timeout: testTimeoutMilliseconds }, () 
 
 	it('lifts the hand from the chin while the figure thinks and puts it back', async () => {
 		await emulateReducedMotion();
+		drawNear(chinPoseShare);
 		const { canvas, handle } = await watch.mountFigure();
 		const resting = await watch.featuresNow(canvas);
 		handle.think(true);
@@ -317,7 +318,7 @@ describe('the frame with a clip a persona wrote', () => {
 		renderer = new WebGLRenderer({ canvas, alpha: true });
 		vrm = await loadFigure(buildConformantVrm());
 		stage = createFigureStage(renderer, canvas, vrm, figureFraming.shoulders);
-		resting = createFigureMotion(seededRandom(seed), ownClip).advance(idle, 0.01, false, null, null);
+		resting = createFigureMotion(seededRandom(seed), seededRandom(seed), ownClip).advance(idle, 0.01, false, null, null);
 	});
 
 	afterEach(() => {

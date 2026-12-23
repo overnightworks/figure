@@ -22,7 +22,7 @@ import {
 } from '../tests/browserCanvas.js';
 import { buildArmUpClip } from '../tests/clipFixtures.js';
 import { buildConformantVrm } from '../tests/figureFixtures.js';
-import { eyeSpanMountedIn, eyeSpansUntil, featuresAfter, loopStarted, raisedWithin, startFigureWatch, type FigureWatch } from '../tests/figureWatch.js';
+import { chinPoseShare, drawNear, eyeSpanMountedIn, eyeSpansUntil, featuresAfter, loopStarted, raisedWithin, startFigureWatch, type FigureWatch } from '../tests/figureWatch.js';
 import { heldAnswer, scriptFetch, type Answer } from '../tests/lookNetwork.js';
 import { openedRows, swayRows } from '../tests/mouthReader.js';
 import { buildColouredRoomGlb } from '../tests/roomBuilder.js';
@@ -190,6 +190,7 @@ describe('a figure look through show', { timeout: 60_000 }, () => {
 	it('gives a figure the facts said while it loaded: it speaks with the mood and the timed sounds, then thinks and then listens', async () => {
 		scriptFetch({ [figurePath]: buildConformantVrm() });
 		const voice = await speakingVoice();
+		drawNear(chinPoseShare);
 		const look = showLooks([figureLookOf]);
 		look.step.think(true);
 		look.step.listen(speakerAt(farRight, level));

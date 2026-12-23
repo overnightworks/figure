@@ -89,7 +89,7 @@ function speakerOffset(canvas: HTMLCanvasElement, speaker: Element | null): Spea
 		const from = canvas.getBoundingClientRect();
 		const across = (to.left + to.width / 2 - (from.left + from.width / 2)) / (Math.max(1, viewport.clientWidth) / 2);
 		const down = (to.top + to.height / 2 - (from.top + from.height / 2)) / (Math.max(1, viewport.clientHeight) / 2);
-		return Number.isFinite(across) && Number.isFinite(down) ? { across, down } : null;
+		return Number.isFinite(across) && Number.isFinite(down) ? { who: speaker, across, down } : null;
 	} catch {
 		return null;
 	}
@@ -194,7 +194,7 @@ function runLoop(stage: FigureStage, canvas: HTMLCanvasElement, onEnd: (ending: 
 		facts: { thinking: false, speaking: false },
 		speaker: null,
 		stopped: false,
-		motion: createFigureMotion(Math.random, stage.gestures.clipOf),
+		motion: createFigureMotion(Math.random, Math.random, stage.gestures.clipOf),
 		voiceTap: createVoiceTap(),
 		soundMouth: createSoundMouth(),
 		reducedMotion: matchMedia(reducedMotionQuery)

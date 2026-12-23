@@ -122,6 +122,18 @@ function mountFigureOn(canvas: HTMLCanvasElement, bytes: Uint8Array, options?: M
 		: mountWithLoads({ clip: load ?? loadClip, room: loadRoomBytes ?? loadRoom }, canvas, bytes, options);
 }
 
+/** The share at which a figure's first thought is the chin pose, whatever else it draws alike. */
+export const chinPoseShare = 0.6;
+
+/**
+ * Has `Math.random`, already mocked, give numbers close to `share` from now on, so a figure mounted after draws the same every time: at 0
+ * it reacts and nods soonest and smallest. The numbers differ a little, since three draws its objects' ids from the same source.
+ */
+export function drawNear(share: number): void {
+	const spread = seededRandom(7);
+	vi.mocked(Math.random).mockImplementation(() => share + spread() * 1e-6);
+}
+
 /** Starts a watch; `slowFrames` hands the figures frame times that make them too slow to keep, otherwise the frame times follow the page's but for any frame longer than `longestKeptFrameMilliseconds`. */
 export function startFigureWatch(slowFrames = false): FigureWatch {
 	const canvases: HTMLCanvasElement[] = [];

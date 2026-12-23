@@ -18,7 +18,7 @@ const afterTheLast = answer.length * soundSeconds + 10;
 
 describe('a figure whose agent speaks with sounds', () => {
 	let watch: FigureWatch;
-	const { pictureNow, pictureOfNextFrame, waitForMouth, restingMouth } = mouthReader(() => watch);
+	const { stepFrames, pictureNow, waitForMouth, restingMouth } = mouthReader(() => watch);
 	const contexts: AudioContext[] = [];
 	const voices: SyntheticSequence[] = [];
 
@@ -44,14 +44,12 @@ describe('a figure whose agent speaks with sounds', () => {
 		return { ...(await watch.mountFigure()), context, sequence };
 	}
 
-	/** Expects the mouth in `picture` to hold what `holds` says of its rows given the rows the nose's rise or sink from `resting`'s pose adds to a mouth. */
-	function expectPictureHolds(picture: MouthPicture, resting: MouthPicture, holds: (rows: number, shiftRows: number) => boolean): void {
-		expect(holds(picture.rows, rowsPerShiftedPixel * Math.abs(picture.nose.y - resting.nose.y))).toBe(true);
-	}
-
-	/** Expects the mouth, in each of the next `stillPictures` pictures, to hold what `holds` says of its rows. */
-	async function expectMouthHolds(canvas: HTMLCanvasElement, resting: MouthPicture, holds: (rows: number, shiftRows: number) => boolean): Promise<void> {
-		for (let read = 0; read < stillPictures; read++) expectPictureHolds(await pictureNow(canvas), resting, holds);
+	/** Expects the mouth, in each of the next `stillPictures` pictures, to hold what `holds` says of its rows given the rows the nose's rise or sink from `reference`'s pose adds to a mouth. */
+	async function expectMouthHolds(canvas: HTMLCanvasElement, reference: MouthPicture, holds: (rows: number, shiftRows: number) => boolean): Promise<void> {
+		for (let read = 0; read < stillPictures; read++) {
+			const picture = await pictureNow(canvas);
+			expect(holds(picture.rows, rowsPerShiftedPixel * Math.abs(picture.nose.y - reference.nose.y))).toBe(true);
+		}
 	}
 
 	describe.each([
@@ -198,16 +196,18 @@ describe('a figure whose agent speaks with sounds', () => {
 		['a longer list for the same clock', 0, sounds.slice(0, 1)],
 		['sounds for a sentence that had none', undefined, undefined]
 	])('goes on from the open mouth it has when the next call brings %s', async (_, gain, before) => {
+		await stepFrames();
 		const { canvas, handle, sequence } = await figureWithSequence(mouthShape.aa, gain);
 		const resting = await restingMouth(canvas);
 		handle.speak({ voice: sequence.output, ...(before === undefined ? {} : { sounds: { played: sequence.sounds.played, sounds: before } }) });
 		await waitForMouth(canvas, (rows) => rows >= resting.rows + openedRows);
+		let open = await pictureNow(canvas);
+		for (let step = 1; step < stillPictures; step++) open = await pictureNow(canvas);
 
 		handle.speak({ voice: sequence.output, sounds: sequence.sounds });
 
-		// The first frame after the call shows the mouth as open as it was, which a mouth that went to rest and began to rise again falls short of.
-		expectPictureHolds(await pictureOfNextFrame(canvas), resting, (rows, shift) => rows >= resting.rows + openedRows + swayRows - shift);
-		await expectMouthHolds(canvas, resting, (rows, shift) => rows >= resting.rows + openedRows - shift - swayRows);
+		// The pictures after the call are judged against the one before it. The first is one step apart, the head all but still; for the later ones `shift` allows for the nose's movement. A mouth that went to rest and began to rise again falls short.
+		await expectMouthHolds(canvas, open, (rows, shift) => rows >= open.rows - swayRows - shift);
 	});
 
 	it('closes the mouth on speak(null), and ignores sounds after dispose', async () => {

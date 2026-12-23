@@ -1,19 +1,19 @@
 import { describe, expect, it } from 'vitest';
 import { headShare, listeningLean, lookGain, easing, type FigurePose, type SpeakerOffset } from './figureMotion.js';
 import { eyeJumpReach } from './idleMotion.js';
-import { atSecond, blinkStartsOf, frameSeconds, idle, idleLife, lookAtTurn, speaking, speakerLeft, speakerHalfwayGaze, speakerLeftLookYaw, thinking, thinkingHead, thinkingLookAtTurn, watch } from '../tests/figureMotionWatch.js';
+import { atSecond, blinkStartsOf, frameSeconds, idle, idleLife, lookAtTurn, reactionFrames, speakerAt, speaking, speakerLeft, speakerHalfwayGaze, speakerLeftLookYaw, thinking, thinkingHead, thinkingLookAtTurn, watch } from '../tests/figureMotionWatch.js';
 
 describe('the figure motion\'s eyes', () => {
 	describe('leading the head', () => {
 		it.each([
 			['yaw toward a speaker on the left', 'yaw', speakerLeft, speakerLeftLookYaw, (-speakerHalfwayGaze.yaw * Math.PI * headShare.listeningYaw) / 180, 0],
-			['pitch toward a speaker above', 'pitch', { across: 0, down: -0.5 }, lookAtTurn(speakerHalfwayGaze.pitch), (-speakerHalfwayGaze.pitch * Math.PI * headShare.pitch) / 180, listeningLean.head]
+			['pitch toward a speaker above', 'pitch', speakerAt(0, -0.5), lookAtTurn(speakerHalfwayGaze.pitch), (-speakerHalfwayGaze.pitch * Math.PI * headShare.pitch) / 180, listeningLean.head]
 		] as const)('has the look-at at 90 percent of its settled angle in %s while the head\'s turn is below half of its own', (_name, axis, speaker, settledLook, settledHead, leanPitch) => {
 			const eyes = idleLife(100);
 			const poses = watch(100, () => idle, false, () => speaker);
 			const resting = watch(100, () => idle);
 			const arrived = poses.findIndex((pose, frame) => (pose.look[axis] - eyes[frame]!.eyes[axis]) / settledLook >= 0.9);
-			const lean = leanPitch * (1 - Math.exp(-easing.lean * (arrived + 1) * frameSeconds));
+			const lean = leanPitch * (1 - Math.exp(-easing.lean * (arrived - reactionFrames + 1) * frameSeconds));
 			const turned = poses[arrived]!.head[axis] - resting[arrived]!.head[axis] - (axis === 'pitch' ? lean : 0);
 
 			expect(arrived).toBeGreaterThanOrEqual(0);
@@ -32,8 +32,8 @@ describe('the figure motion\'s eyes', () => {
 	});
 
 	/** A speaker at the half viewport's edge to the right, and one near the middle: the gaze's goal shifts by 40 degrees and by 8. */
-	const farSpeaker: SpeakerOffset = { across: 1, down: 0 };
-	const nearSpeaker: SpeakerOffset = { across: 0.2, down: 0 };
+	const farSpeaker: SpeakerOffset = speakerAt(1, 0);
+	const nearSpeaker: SpeakerOffset = speakerAt(0.2, 0);
 	/** The blinks of a run as the first frame of each and the first frame after it. */
 	function blinksOf(poses: FigurePose[]): { start: number; end: number }[] {
 		return blinkStartsOf(poses).map((start) => ({ start, end: start + poses.slice(start).findIndex((pose) => pose.blink === 0) }));
@@ -52,7 +52,8 @@ describe('the figure motion\'s eyes', () => {
 		const blinking = blinksOf(watch(blinks[wait]!.end + 100, () => idle, false, speakerFrom(from, farSpeaker)));
 
 		expect(wait).toBeGreaterThan(0);
-		expect(blinking[wait]!.start - from).toBeLessThanOrEqual(3);
+		expect(blinking[wait]!.start - (from + reactionFrames)).toBeLessThanOrEqual(3);
+		expect(blinking[wait]!.start).toBeGreaterThan(from);
 		expect(blinking[wait]!.start).toBeLessThan(blinks[wait]!.start);
 	});
 
@@ -73,7 +74,7 @@ describe('the figure motion\'s eyes', () => {
 	it('makes no second blink for a second far shift inside the 2 seconds after the brought-forward blink ended', () => {
 		const { at } = quietMoment();
 		const from = at(2.5);
-		const shifted = (frame: number): SpeakerOffset => ({ across: frame < from + 100 ? 1 : -1, down: 0 });
+		const shifted = (frame: number): SpeakerOffset => (speakerAt(frame < from + 100 ? 1 : -1, 0));
 		const blinks = blinksOf(watch(from + 150, () => idle, false, (frame) => (frame >= from ? shifted(frame) : null)));
 
 		expect(blinks.filter((blink) => blink.start >= from)).toHaveLength(1);
