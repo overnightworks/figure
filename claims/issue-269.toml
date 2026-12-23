@@ -1,0 +1,7 @@
+claim_id = "c757d0fbc32e43a7957cd06ae6b174dd"
+agent = "Claude f80981d9-5ce8-4998-b377-311a872bb5e0"
+role = "builder"
+base = "25478e08a47d4d494142308ba3e5a0e314a5ee44"
+branch = "claude/issue-269-readme-and-the-architecture-overview-fit"
+scope = ["README.md", "docs/ARCHITECTURE.md"]
+opened_commit = "d29dbdb2b7fe04808c9a93917b9241cd073f0b86"
