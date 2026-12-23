@@ -63,11 +63,6 @@ export function mouthReader(watch: () => FigureWatch) {
 		return pictureOf(await featuresNow(canvas));
 	}
 
-	/** The mouth and the nose in the picture of the first frame drawn after this call, with no frames waited for beyond it. */
-	async function pictureOfNextFrame(canvas: HTMLCanvasElement): Promise<MouthPicture> {
-		return pictureOf(await watch().featuresOfNextFrame(canvas));
-	}
-
 	/** Waits until the rows the mouth covers are rows for which `test` holds. */
 	async function waitForMouth(canvas: HTMLCanvasElement, test: (rows: number) => boolean): Promise<void> {
 		await vi.waitFor(async () => expect(test(await mouthNow(canvas))).toBe(true), { timeout: 15000 });
@@ -86,5 +81,5 @@ export function mouthReader(watch: () => FigureWatch) {
 		return byRows[Math.floor(byRows.length / 2)]!;
 	}
 
-	return { stepFrames, mouthNow, pictureNow, pictureOfNextFrame, waitForMouth, restingMouth };
+	return { stepFrames, mouthNow, pictureNow, waitForMouth, restingMouth };
 }
