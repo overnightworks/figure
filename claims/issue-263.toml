@@ -1,0 +1,7 @@
+claim_id = "c1494b59b02d489d937ca4780af28db6"
+agent = "Claude f80981d9-5ce8-4998-b377-311a872bb5e0"
+role = "builder"
+base = "3dd1016f68416c9021c626a41c22a844ea1a2098"
+branch = "claude/issue-263-release-0-12-1-carries-the-calmer-head-a"
+scope = ["README.md", "package.json"]
+opened_commit = "d27559e8c88c4aa42f71f8acf4565b458047cd31"
