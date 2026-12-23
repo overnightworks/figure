@@ -97,7 +97,7 @@ sequenceDiagram
 
 `mount` runs the check, takes a WebGL 2 context, loads the figure and draws its first frame, then gives `drawn`; clips and a room follow, checked, without waiting. An error or a failed texture while the figure loads or draws its first frame gives `refused`; a clip or room that fails gives no signal. `mount` never rejects. The loader reads each image through an `<img>`, because three's default fetches a `blob:` URL and the script policy refuses that, and it fails on a buffer outside the GLB, so a file causes no request.
 
-The check runs the container rules, then the file kind's own rules and budgets, in the fixed order of `src/check.ts`; texture budgets are read from headers only, never by `mimeType`, and sizes are compared with the budgets, never used to allocate or read. A refusal that leaves the later rules unjudgeable ends the check; the others all report. A clip's channels on other nodes pass and are never played.
+The check runs the container rules, then the file kind's own rules and budgets, in the fixed order of `src/check.ts`; texture sizes are read from headers only, never by `mimeType`, and are compared with the budgets, never used to allocate or read. A refusal that leaves the later rules unjudgeable ends the check; the others all report. A clip's channels on other nodes pass and are never played.
 
 ## 4. Deployment View
 
