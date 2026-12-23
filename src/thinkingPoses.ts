@@ -25,8 +25,8 @@ export type PosePreference = Readonly<Record<ThinkingPoseName, number>>;
 
 /** The blink's weight while a pose shows, as a share of its idle weight. */
 export const thinkingBlinkWeight = 0.8;
-/** The seconds a thought lasts before the hand rises, so a short one never lifts an arm. */
-export const handAfterSeconds = [1, 1.4] as const;
+/** The seconds a thought lasts before the hand rises, so a short one never lifts an arm; wide, so the hands of several figures rise apart. */
+export const handAfterSeconds = [1, 2.2] as const;
 
 export const thinkingPoseNames = Object.keys(thinkingPoses) as ThinkingPoseName[];
 

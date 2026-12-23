@@ -13,7 +13,7 @@ import { silence, type VowelWeights } from './vowelWeights.js';
  * to the agent, and where, is read by the caller each frame and given as numbers, and so are the mouth weights of the agent's voice.
  *
  * The gaze has one goal and two eases: the look-at reaches the goal in a jump and the head follows at a slower ease, so the
- * eyes lead the head and both settle on the goal. A goal that shifts by more than `largeGazeShiftDegrees` brings the next
+ * eyes lead the head and both settle on the goal; the head's goal is its share of it, a larger one of the yaw while listening. A goal that shifts by more than `largeGazeShiftDegrees` brings the next
  * blink forward. The eyes also make small jumps of their own, an offset on the look-at alone that the head never takes: all of their
  * size at rest and while listening, `speakingJumpShare` of it while the agent speaks, none while it thinks. Under reduced motion
  * the look-at reaches the goal at once, and there are no jumps and no blink brought forward.
@@ -21,14 +21,16 @@ import { silence, type VowelWeights } from './vowelWeights.js';
  * Each figure has a manner, drawn once from the states' own source of chance: how fast it reacts, how fast it eases into and out of a
  * state, how large and how frequent its nods are and which thinking poses it prefers. A thought and a turn to a new speaker begin after
  * a drawn moment, not at the reported frame, and a state that ends before that moment never shows; until then a new speaker leaves the
- * gaze on the old one. Speaking waits for nothing.
+ * gaze on the old one. A thought and listening that end are left after a drawn moment too, shorter than the figure's reaction, and go
+ * on without a break if they begin again before it. Speaking waits for nothing: a thought or listening gives way at once, by easing.
  *
  * A thought shows one pose of `thinkingPoses`, drawn anew for it and never the one shown last: the gaze, the head's and trunk's turn,
  * the blink at `thinkingBlinkWeight` of its idle weight on its idle schedule, and the idle glance suppressed. A pose with the hand
- * raises the right arm to the chin only once the thought has lasted a drawn time, the forearm folding ahead of the upper arm. The
+ * raises the right arm to the chin only once the thought has lasted a drawn time, the forearm folding ahead of the upper arm; the hand
+ * starts slowly, speeds up and settles, on the way up and down, and keeps its speed when the way turns. The
  * listening look is the gaze toward the speaker, the head's larger share of its yaw, the slower yaw and the lean, and nods, the first
- * a drawn time after listening begins, which `spreadPosture` shares between neck and head. Under reduced motion a state shows and
- * leaves at once, the hand included, and no nod comes. The speaking look is the five mouth
+ * a drawn time after listening begins, which `spreadPosture` shares between neck and head; a nod under way when listening ends dies
+ * away. Under reduced motion a state shows and leaves at once, the hand included, and no nod comes. The speaking look is the five mouth
  * weights easing at `easing.mouthRise` up and `easing.mouthFall` down, and the head nodding with the voice by the weights' eased level. A mood the sentence
  * names shows while the agent speaks: its weight eases toward its peak at `easing.moodRise` and away at `easing.moodFall`, the mouth's weights shrink to 0.72 of
  * themselves while any mood is shown, and each mood leans the head, the trunk and the shoulders by its own share of fixed offsets. A
@@ -127,8 +129,8 @@ const eyeEaseRate = 40;
 const largeGazeShiftDegrees = 18;
 /** The eyes' small jumps while the agent speaks, as a share of their size at rest. */
 const speakingJumpShare = 0.4;
-/** The easing rates per second: the head's gaze yaw and pitch, the thinking pose's and the lean's, the yaw while listening, the mouth's weights up and down, the mouth's weights when the lips close (at least this fast; a sound that ends before they are closed has them closed by the frame whose step covers what is left of it, or by the next frame where one skips its end) and the voice's level. */
-export const easing = { yaw: 7, listeningYaw: 5, pitch: 6, thinking: 4, lean: 3, mouthRise: 38, mouthFall: 22, lipsClose: 80, voiceLevel: 12, moodRise: 9, moodFall: 4 };
+/** The easing rates per second: the head's gaze yaw and pitch, the thinking pose's and the lean's, the yaw while listening, the mouth's weights up and down, the mouth's weights when the lips close (at least this fast; a sound that ends before they are closed has them closed by the frame whose step covers what is left of it, or by the next frame where one skips its end) and the voice's level. `hand` is the rate of the raised hand's way, which starts at rest. */
+export const easing = { yaw: 7, listeningYaw: 5, pitch: 6, thinking: 4, hand: 5.5, lean: 3, mouthRise: 38, mouthFall: 22, lipsClose: 80, voiceLevel: 12, moodRise: 9, moodFall: 4 };
 /** The head's nod with the voice: its forward pitch at a full level in radians, and its angular frequency in radians a second. */
 export const voiceNod = { peakRadians: 0.045, radiansPerSecond: 5.1 };
 const mouthShapes = Object.values(mouthShape);
@@ -154,10 +156,11 @@ export const lookGain = 2.4;
 export const lookReachDegrees = 90;
 /** The listening nod: a half sine of `durationSeconds` to a forward pitch of `peakRadians`, the seconds from listening's beginning to the first, drawn from `firstSeconds`, and from one nod's start to the next's, drawn from `gapSeconds`; a figure's manner scales the peak and the gaps. */
 export const nod = { durationSeconds: 0.9, peakRadians: 0.09, firstSeconds: [0.6, 2.4] as const, gapSeconds: [2.5, 5] as const };
-/** The ranges a figure's manner is drawn from. A reaction takes the figure's own seconds and a jitter drawn for each, within 0.1 to 0.7 s together; the rest are factors on the easing rates of the states, the nod's peak and the gaps between nods, and each pose's preference. */
+/** The ranges a figure's manner is drawn from. A reaction takes the figure's own seconds and a jitter drawn for each, within 0.1 to 0.7 s together; a state that ends is left after a share of the figure's own seconds, drawn for each, so sooner than any reaction of it and within 0.4 s; the rest are factors on the easing rates of the states, the nod's peak and the gaps between nods, and each pose's preference. */
 export const manner = {
 	reactionSeconds: [0.15, 0.65],
 	reactionJitter: [-0.05, 0.05],
+	leavingShare: [0.15, 0.6],
 	pace: [0.7, 1.3],
 	nodSize: [0.65, 1.35],
 	nodSpacing: [0.8, 1.2],
@@ -284,19 +287,45 @@ interface ShownThought {
 	readonly handUp: boolean;
 }
 
+/** Keeps a state that has ended for a moment of the figure's own. */
+interface Leaving {
+	/** Whether the state is still kept: from the first step it is `ended`, for a drawn moment, and not at all where it goes `atOnce`. */
+	keeps(step: number, ended: boolean, atOnce: boolean): boolean;
+}
+
+function createLeaving(random: () => number, { reactionSeconds }: Manner): Leaving {
+	let left: { seconds: number; moment: number } | null = null;
+	return {
+		keeps(step, ended, atOnce) {
+			if (!ended || atOnce) {
+				left = null;
+				return false;
+			}
+			if (left === null) left = { seconds: 0, moment: reactionSeconds * between(random, manner.leavingShare) };
+			else left.seconds += step;
+			return !reached(left.seconds, left.moment);
+		}
+	};
+}
+
 interface ThoughtMotion {
-	advance(step: number, thinking: boolean, reducedMotion: boolean): ShownThought | null;
+	advance(step: number, facts: FigureFacts, reducedMotion: boolean): ShownThought | null;
 }
 
 /**
  * The thoughts: each draws its pose, its moment and the time its hand waits when it begins, and shows from its moment on. A thought
- * that has shown, or raised the hand, keeps it until it ends. The pose a thought may not take is the one shown last.
+ * that has shown, or raised the hand, keeps it until it is left, a drawn moment after it ends or at once when the agent speaks; its
+ * clock stands while it is being left, so no hand rises then. The pose a thought may not take is the one shown last.
  */
 function createThought(random: () => number, own: Manner): ThoughtMotion {
+	const leaving = createLeaving(random, own);
 	let shownLast: ThinkingPoseName | null = null;
 	let thought: { name: ThinkingPoseName; seconds: number; moment: number; handMoment: number; shown: boolean; handUp: boolean } | null = null;
 	return {
-		advance(step, thinking, reducedMotion) {
+		advance(step, facts, reducedMotion) {
+			const thinking = facts.thinking && !facts.speaking;
+			const kept = leaving.keeps(step, !thinking && thought?.shown === true, facts.speaking || reducedMotion);
+			if (kept) return { pose: thinkingPoses[thought!.name], handUp: thought!.handUp };
 			if (!thinking) {
 				thought = null;
 				return null;
@@ -322,36 +351,65 @@ interface ThoughtBlend {
 	advance(step: number, thought: ShownThought | null, reducedMotion: boolean): { readonly turn: Turn; readonly lean: number; readonly handWeight: number };
 }
 
-/** The pose's turn, lean and hand ease in while a thought shows and out once it is gone, at the figure's `pace`. */
+/**
+ * The raised hand's way to the chin and back, as the arm's weight, 0 to 1. The way follows its goal as a critically damped spring of
+ * `rate` a second, so it starts at rest, settles, and keeps its speed when the goal changes; the arm's weight is its square, which
+ * spreads the hand's travel over the way although the forearm leads. Under reduced motion the hand is at its goal at once.
+ */
+function createHandWay(rate: number): { advance(step: number, goal: number, reducedMotion: boolean): number } {
+	let way = 0;
+	let speed = 0;
+	return {
+		advance(step, goal, reducedMotion) {
+			if (reducedMotion) {
+				way = goal;
+				speed = 0;
+			} else {
+				const offset = way - goal;
+				const drive = speed + rate * offset;
+				const decay = Math.exp(-rate * step);
+				way = goal + (offset + drive * step) * decay;
+				speed = (speed - rate * drive * step) * decay;
+			}
+			return way ** 2;
+		}
+	};
+}
+
+/** The pose's turn and lean ease in while a thought shows and out once it is gone, and the hand goes its way, all at the figure's `pace`. */
 function createThoughtBlend(pace: number): ThoughtBlend {
 	let turn = restTurn;
 	let lean = 0;
-	let handWeight = 0;
+	const hand = createHandWay(easing.hand * pace);
 	return {
 		advance(step, thought, reducedMotion) {
 			const ease = (value: number, goal: number) => easeToward(value, goal, easing.thinking * pace, step, reducedMotion);
 			const goal = thought?.pose.posture ?? restTurn;
 			turn = { yaw: ease(turn.yaw, goal.yaw), pitch: ease(turn.pitch, goal.pitch), roll: ease(turn.roll, goal.roll) };
 			lean = ease(lean, thought?.pose.trunkLean ?? 0);
-			handWeight = ease(handWeight, thought?.handUp ? 1 : 0);
-			return { turn, lean, handWeight };
+			return { turn, lean, handWeight: hand.advance(step, thought?.handUp ? 1 : 0, reducedMotion) };
 		}
 	};
 }
 
 interface AttentionMotion {
-	advance(step: number, speaker: SpeakerOffset | null, reducedMotion: boolean): SpeakerOffset | null;
+	advance(step: number, speaker: SpeakerOffset | null, leaveAtOnce: boolean, reducedMotion: boolean): SpeakerOffset | null;
 }
 
-/** Whom the figure turns to: a new speaker after its moment, the old one, where it last was, until then, and nobody as soon as nobody speaks. */
+/**
+ * Whom the figure turns to: a new speaker after its moment, and the old one, where it last was, until then; once nobody speaks,
+ * nobody after a drawn moment, or at once where the caller says so: what hides the listening then must not give way to a gone speaker.
+ */
 function createAttention(random: () => number, own: Manner): AttentionMotion {
+	const leaving = createLeaving(random, own);
 	let attended: SpeakerOffset | null = null;
 	let waiting: { who: object; seconds: number; moment: number } | null = null;
 	return {
-		advance(step, speaker, reducedMotion) {
+		advance(step, speaker, leaveAtOnce, reducedMotion) {
+			const kept = leaving.keeps(step, speaker === null && attended !== null, leaveAtOnce || reducedMotion);
 			if (speaker === null || speaker.who === attended?.who) {
 				waiting = null;
-				attended = speaker;
+				if (!kept) attended = speaker;
 				return attended;
 			}
 			if (waiting?.who === speaker.who) waiting.seconds += step;
@@ -362,35 +420,40 @@ function createAttention(random: () => number, own: Manner): AttentionMotion {
 	};
 }
 
-/** The nod's forward pitch for the step just taken, in radians: zero when no nod is under way. */
+/** The nod's forward pitch for the step just taken, in radians: zero when no nod is under way and none is dying away. */
 interface NodMotion {
 	advance(step: number, listening: boolean, reducedMotion: boolean): number;
 }
 
 /**
- * The listening nod: the first a drawn time after listening begins, each next one a gap from the last one's start, and listening that
- * ends cuts a nod under way.
+ * The listening nod: the first a drawn time after listening begins, each next one a gap from the last one's start. A nod under way
+ * when listening ends is not resumed: what it had pitched dies away at the head's pitch rate.
  */
 function createNod(random: () => number, { nodSize, nodSpacing }: Manner): NodMotion {
 	let clock = 0;
 	let nextStart: number | null = null;
 	let startedAt: number | null = null;
+	let underWay = 0;
+	let dying = 0;
 	return {
 		advance(step, listening, reducedMotion) {
 			clock += step;
+			dying = easeToward(dying, 0, easing.pitch, step, reducedMotion);
 			if (!listening || reducedMotion) {
+				if (!reducedMotion) dying += underWay;
+				underWay = 0;
 				nextStart = null;
 				startedAt = null;
-				return 0;
+				return dying;
 			}
 			nextStart ??= clock + between(random, nod.firstSeconds);
 			if (reached(clock, nextStart)) {
 				startedAt = clock;
 				nextStart = clock + between(random, nod.gapSeconds) * nodSpacing;
 			}
-			if (startedAt === null) return 0;
-			const age = clock - startedAt;
-			return age < nod.durationSeconds ? Math.sin((age / nod.durationSeconds) * Math.PI) * nod.peakRadians * nodSize : 0;
+			const age = startedAt === null ? nod.durationSeconds : clock - startedAt;
+			underWay = age < nod.durationSeconds ? Math.sin((age / nod.durationSeconds) * Math.PI) * nod.peakRadians * nodSize : 0;
+			return underWay + dying;
 		}
 	};
 }
@@ -516,12 +579,15 @@ function createGestureMotion(clipOf: ClipOf): GestureMotion {
 	};
 }
 
-/** The eased gaze for the head and the eyes, reporting a large shift of its goal so the idle layer can bring a blink forward. */
+/** The head's turn and the eyes' gaze, both eased, in degrees, reporting a large shift of its goal so the idle layer can bring a blink forward. */
 interface GazeMotion {
 	advance(goal: Gaze, state: 'listening' | 'thinking' | null, step: number, reducedMotion: boolean): { readonly head: Gaze; readonly eyes: Gaze };
 }
 
-/** The head eases at the figure's `pace` into a state and out of it, until the idle glance moves on; an idle glance eases at the plain rates. */
+/**
+ * The head eases to its share of the gaze, so a change of the share turns it no faster than a change of the gaze does: at the
+ * figure's `pace` into a state and out of it, until the idle glance moves on; an idle glance eases at the plain rates.
+ */
 function createGazeMotion(pace: number, onLargeShift: () => void): GazeMotion {
 	let head: Gaze = { yaw: 0, pitch: 0 };
 	let eyes: Gaze = { yaw: 0, pitch: 0 };
@@ -535,10 +601,11 @@ function createGazeMotion(pace: number, onLargeShift: () => void): GazeMotion {
 			previousGoal = goal;
 			paced = state !== null || (paced && (inState || !moved));
 			inState = state !== null;
-			const share = paced ? pace : 1;
+			const paceNow = paced ? pace : 1;
+			const listening = state === 'listening';
 			head = {
-				yaw: easeToward(head.yaw, goal.yaw, share * (state === 'listening' ? easing.listeningYaw : easing.yaw), step, reducedMotion),
-				pitch: easeToward(head.pitch, goal.pitch, share * easing.pitch, step, reducedMotion)
+				yaw: easeToward(head.yaw, goal.yaw * (listening ? headShare.listeningYaw : headShare.yaw), paceNow * (listening ? easing.listeningYaw : easing.yaw), step, reducedMotion),
+				pitch: easeToward(head.pitch, goal.pitch * headShare.pitch, paceNow * easing.pitch, step, reducedMotion)
 			};
 			eyes = { yaw: easeToward(eyes.yaw, goal.yaw, eyeEaseRate, step, reducedMotion), pitch: easeToward(eyes.pitch, goal.pitch, eyeEaseRate, step, reducedMotion) };
 			return { head, eyes };
@@ -566,9 +633,10 @@ export function createFigureMotion(idleRandom: () => number, stateRandom: () => 
 		advance(facts, elapsedSeconds, reducedMotion, speaker, mouth) {
 			const step = Math.min(elapsedSeconds, longestStepSeconds);
 			const base = idle.advance(elapsedSeconds, reducedMotion);
-			const thought = thoughts.advance(step, facts.thinking && !facts.speaking, reducedMotion);
-			const attended = attention.advance(step, speaker, reducedMotion);
-			const heard = facts.speaking || thought !== null ? null : attended;
+			const thought = thoughts.advance(step, facts, reducedMotion);
+			const listeningHidden = facts.speaking || thought !== null;
+			const attended = attention.advance(step, speaker, listeningHidden, reducedMotion);
+			const heard = listeningHidden ? null : attended;
 			const listening = heard !== null;
 			const nodPitch = nodding.advance(step, listening, reducedMotion);
 			const voice = mouthMotion.advance(step, facts.speaking ? mouth : null, reducedMotion);
@@ -588,8 +656,8 @@ export function createFigureMotion(idleRandom: () => number, stateRandom: () => 
 				blink: thought !== null ? base.blink * thinkingBlinkWeight : base.blink,
 				breath: base.breath,
 				head: {
-					yaw: gaze.head.yaw * radiansPerDegree * (listening ? headShare.listeningYaw : headShare.yaw) + base.sway.yaw,
-					pitch: -gaze.head.pitch * radiansPerDegree * headShare.pitch + leanWeight * listeningLean.head + base.sway.pitch + voice.headPitch,
+					yaw: gaze.head.yaw * radiansPerDegree + base.sway.yaw,
+					pitch: -gaze.head.pitch * radiansPerDegree + leanWeight * listeningLean.head + base.sway.pitch + voice.headPitch,
 					roll: base.sway.roll
 				},
 				posture: { yaw: thinking.turn.yaw, pitch: thinking.turn.pitch + nodPitch + mood.head, roll: thinking.turn.roll + mood.roll },

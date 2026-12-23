@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
-import { restingArm } from './figureMotion.js';
-import { atSecond, handFrames, idle, speaking, thinking, thinkingAndSpeaking, watch } from '../tests/figureMotionWatch.js';
+import { restingArm, type FigurePose } from './figureMotion.js';
+import { atSecond, frameSeconds, handFrames, idle, seededRandom, speaking, thinking, thinkingAndSpeaking, watch } from '../tests/figureMotionWatch.js';
 
 describe('the arms at rest', () => {
 	it.each([
@@ -113,5 +113,70 @@ describe('the right hand at the chin while the figure thinks', () => {
 
 		expect(lowered.rightUpperArm.roll).toBeCloseTo(resting.rightUpperArm.roll, 3);
 		expect(lowered.rightLowerArm.yaw).toBeCloseTo(resting.rightLowerArm.yaw, 3);
+	});
+});
+
+describe('the way of the hand to the chin and back', () => {
+	const settled = atSecond(5);
+	const chinArms = watch(settled + 1, () => thinking)[settled]!.arms;
+	const restArms = watch(1, () => idle, true)[0]!.arms;
+	/** How far each arm bone is on its way from rest to the chin, frame by frame: the forearm carries the hand, the upper arm arrives last. */
+	const forearmOf = (poses: FigurePose[]) => poses.map(({ arms }) => (arms.rightLowerArm.yaw - restArms.rightLowerArm.yaw) / (chinArms.rightLowerArm.yaw - restArms.rightLowerArm.yaw));
+	const upperArmOf = (poses: FigurePose[]) => poses.map(({ arms }) => (arms.rightUpperArm.pitch - restArms.rightUpperArm.pitch) / (chinArms.rightUpperArm.pitch - restArms.rightUpperArm.pitch));
+	const stepsOf = (shares: number[]) => shares.slice(1).map((share, index) => share - shares[index]!);
+	const rising = watch(settled + 1, () => thinking);
+	const falling = watch(2 * settled, (frame) => (frame < settled ? thinking : idle));
+	/** The frames of a way from the first one that moves. */
+	const fromItsStart = (shares: number[]) => shares.slice(stepsOf(shares).findIndex((step) => Math.abs(step) > 1e-9));
+	const ways = [
+		['up', fromItsStart(forearmOf(rising)), fromItsStart(upperArmOf(rising))],
+		['down', fromItsStart(forearmOf(falling).slice(settled).map((share) => 1 - share)), fromItsStart(upperArmOf(falling).slice(settled).map((share) => 1 - share))]
+	] as const;
+
+	it.each(ways)('starts slowly, speeds up and settles on the way %s', (_, forearm) => {
+		const steps = stepsOf(forearm);
+		const fastest = Math.max(...steps);
+
+		expect(forearm[5]).toBeLessThan(0.1);
+		expect(steps.indexOf(fastest)).toBeGreaterThanOrEqual(10);
+		expect(fastest).toBeGreaterThan(3 * steps[0]!);
+		expect(steps[atSecond(1.2)]!).toBeLessThan(fastest / 10);
+	});
+
+	it.each(ways)('takes 0.5 to 0.9 seconds for the way %s', (_, forearm, upperArm) => {
+		const seconds = (shares: number[]) => shares.findIndex((share) => share >= 0.9) * frameSeconds;
+
+		expect(Math.max(seconds(forearm), seconds(upperArm))).toBeGreaterThanOrEqual(0.5);
+		expect(Math.max(seconds(forearm), seconds(upperArm))).toBeLessThanOrEqual(0.9);
+	});
+
+	it.each([
+		['ends', (turn: number) => (frame: number) => (frame < turn ? thinking : idle)],
+		['begins again', (turn: number) => (frame: number) => (frame < turn - 60 || frame >= turn ? thinking : idle)]
+	])('goes on from where the hand is, with no jump and no kick in speed, when a thought %s while it is on its way', (_, factsWith) => {
+		const unbroken = forearmOf(rising);
+		const turn = unbroken.findIndex((share) => share > 0.5) + 20;
+		const poses = watch(turn + 400, factsWith(turn));
+
+		[forearmOf, upperArmOf].forEach((sharesOf) => {
+			const fastest = Math.max(...[rising, falling].flatMap((run) => stepsOf(sharesOf(run)).map(Math.abs)));
+			const steps = stepsOf(sharesOf(poses));
+
+			expect(Math.max(...steps.map(Math.abs))).toBeLessThanOrEqual(fastest + 1e-9);
+			expect(Math.max(...stepsOf(steps).map(Math.abs))).toBeLessThan(fastest / 4);
+		});
+	});
+
+	const seeds = Array.from({ length: 200 }, (_, index) => index + 1);
+
+	it('rises at moments more than a second apart over many figures, never before a thought has lasted a second', () => {
+		const moments = seeds.flatMap((figure) => {
+			const frame = watch(400, () => thinking, false, () => null, () => null, seededRandom(figure)).findIndex(({ arms }) => arms.rightUpperArm.pitch !== 0);
+			return frame < 0 ? [] : [frame * frameSeconds];
+		});
+
+		expect(moments.length).toBeGreaterThan(20);
+		expect(Math.min(...moments)).toBeGreaterThanOrEqual(1 - frameSeconds);
+		expect(Math.max(...moments) - Math.min(...moments)).toBeGreaterThan(1);
 	});
 });
