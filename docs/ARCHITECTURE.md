@@ -53,7 +53,7 @@ flowchart TD
 - `codes.ts`, `signals.ts`, `gestures.ts`, `framings.ts` and `expressions.ts` each own a closed set, the one place a member is written.
 - `check.ts` owns the container rules and their order once for all three profiles; the three checks differ in the profile and in the rules after the container. The rule modules judge parsed JSON, import only pure modules beside them and each decides one thing, named by its file.
 - `cli.ts` is the one filesystem boundary and the one output owner.
-- No module that `index.ts`, `/codes` or `/profile` reaches imports three. `overnightworks-figure/vocabulary.json` is written from the closed sets after `tsc`, and `scripts/check_packed_tarball.sh` compares the two.
+- No module that `index.ts`, `/codes` or `/profile` reaches imports three. `overnightworks-figure/vocabulary.json` is written from the gesture, framing and mood sets after `tsc`, and `scripts/check_packed_tarball.sh` compares it with the installed sets.
 - `draw.ts` is the drawing code's entry, no export of the package: `mount`, which in production only `figureLook.ts` reaches, by `import()`.
 - `look.ts` is the one module of `overnightworks-figure/look`. `lookStep.ts`, pure, owns the order of an agent's looks, the facts the app reported last and the reports. `figureLook.ts` is the one module that fetches: a figure look's file, clips and room.
 - `figureMount.ts` owns the loop, the one place that draws; it runs only while the page is visible and the canvas is in the viewport, and ends a figure that is too slow or lost its context, with no restore.
