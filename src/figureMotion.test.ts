@@ -222,11 +222,10 @@ describe('the figure motion while someone speaks', () => {
 		});
 	});
 
-	it('leans out at the lean ease rate and turns back when the speaker is gone', () => {
+	it('leans out at the lean ease rate and turns back once it has left the speaker that is gone', () => {
 		const poses = watch(1000, () => idle, false, (frame) => (frame < 500 ? speakerLeft : null));
 
-		const leanAtLeft = poses[499]!.trunkLean;
-		expect(poses[atSecond(5.5)]!.trunkLean).toBeCloseTo(leanAtLeft * Math.exp(-easing.lean * 0.5), 9);
+		expect(poses[atSecond(6)]!.trunkLean / poses[atSecond(5.5)]!.trunkLean).toBeCloseTo(Math.exp(-easing.lean * 0.5), 9);
 		expect(poses.at(-1)!.trunkLean).toBeCloseTo(0, 3);
 		expect(poses.at(-1)!.look.yaw).not.toBeCloseTo(speakerLeftLookYaw, 0);
 	});
@@ -350,14 +349,16 @@ describe('the figure motion while someone speaks', () => {
 		expect(new Set(idleAlone)).toEqual(new Set([0]));
 	});
 
-	it('cuts a nod under way when listening ends, and does not resume it when listening comes back', () => {
+	it('lets a nod under way die away when listening ends, and does not resume it when listening comes back', () => {
 		const begin = pitchesOf(watch(600, () => idle, false, () => speakerLeft)).findIndex((pitch) => pitch > 0);
 		const cut = begin + 20;
-		const pitches = pitchesOf(watch(cut + 200, () => idle, false, (frame) => (frame < cut || frame >= cut + 10 ? speakerLeft : null)));
+		const back = cut + 200;
+		const pitches = pitchesOf(watch(back + 100, () => idle, false, (frame) => (frame < cut || frame >= back ? speakerLeft : null)));
+		const afterwards = pitches.slice(cut + 40);
 
 		expect(pitches[cut - 1]!).toBeGreaterThan(0);
-		expect(pitches.slice(cut, cut + 10)).toEqual(new Array(10).fill(0));
-		expect(pitches.slice(cut + 10, cut + 10 + reactionFrames + Math.round(listeningNod.firstSeconds[0] / frameSeconds)).every((pitch) => pitch === 0)).toBe(true);
+		afterwards.slice(1).forEach((pitch, index) => expect(pitch).toBeLessThanOrEqual(afterwards[index]!));
+		expect(pitches[back - 1]!).toBeCloseTo(0, 3);
 	});
 
 	it.each([
@@ -428,9 +429,9 @@ describe('figures that differ in manner', () => {
 		const heard = runOf(idle, speakerLeft);
 		const gazeYawOf = (poses: FigurePose[]) => poses.map((pose, frame) => pose.head.yaw - sway[frame]!);
 
-		// Frame 80 is past the longest reaction, so the figure is on its way in; from frame 200 it is on its way out.
+		// Frame 80 is past the longest reaction, so the figure is on its way in; frame 260 is past the longest moment a state is left after.
 		// A head on its way out of listening turns at the plain yaw rate, at the figure's pace.
-		for (const [frame, listeningYaw] of [[80, easing.listeningYaw], [210, easing.yaw]] as const) {
+		for (const [frame, listeningYaw] of [[80, easing.listeningYaw], [260, easing.yaw]] as const) {
 			expect(easeRateAt(thought.map((pose) => pose.posture.roll), frame)).toBeCloseTo(easing.thinking * pace, 3);
 			expect(easeRateAt(thought.map((pose) => pose.trunkLean), frame)).toBeCloseTo(easing.thinking * pace, 3);
 			expect(easeRateAt(gazeYawOf(thought), frame)).toBeCloseTo(easing.yaw * pace, 3);
@@ -505,6 +506,93 @@ describe('the figure motion before a state has waited its reaction', () => {
 		const poses = Array.from({ length: 50 }, (_, frame) => motion.advance(thinking, frameSeconds, frame < 10, null, null));
 
 		expect(poses.at(-1)!.arms.rightUpperArm.pitch).toBeCloseTo(poses[9]!.arms.rightUpperArm.pitch, 6);
+	});
+});
+
+describe('the figure motion leaving a state', () => {
+	const settled = 300;
+	/** Seconds as frames. */
+	const framesOf = (seconds: number) => Math.round(seconds / frameSeconds);
+	const rightEdge = speakerAt(1, 0, {});
+	const leftEdge = speakerAt(-1, 0);
+	/** The largest turn of the head in one frame from `from` on, in radians: its yaw, and its pitch with the pitch a state adds. */
+	const largestTurn = (poses: FigurePose[], from: number) => ({
+		yaw: Math.max(...poses.slice(from).map((pose, index) => Math.abs(pose.head.yaw - poses[from + index - 1]!.head.yaw))),
+		pitch: Math.max(...poses.slice(from).map((pose, index) => Math.abs(pose.head.pitch + pose.posture.pitch - poses[from + index - 1]!.head.pitch - poses[from + index - 1]!.posture.pitch)))
+	});
+	/** An ordinary turn: from a speaker in one corner of the picture to one in the opposite corner. */
+	const ordinary = () => largestTurn(watch(2 * settled, () => idle, false, (frame) => (frame < settled ? speakerAt(-1, -1) : speakerAt(1, 1, rightEdge.who))), settled);
+	const listeningThen = (facts: FigureFacts, speaker: SpeakerOffset | null) => (from: number) =>
+		watch(from + settled, (frame) => (frame < from ? idle : facts), false, (frame) => (frame < from ? leftEdge : speaker));
+
+	it.each([
+		['nobody speaks any more', listeningThen(idle, null)],
+		['a thought takes over from listening', listeningThen(thinking, leftEdge)],
+		['speech ends inside a thought with a speaker set', (from: number) => watch(from + settled, (frame) => (frame < from ? thinkingAndSpeaking : thinking), false, () => leftEdge)]
+	])('turns the head no further in a frame than an ordinary turn does when %s', (_, runFrom) => {
+		// The switch falls in the middle of a nod, where the head is furthest from rest.
+		const nodding = pitchesOf(watch(600, () => idle, false, () => leftEdge)).findIndex((pitch) => pitch > 0) + framesOf(listeningNod.durationSeconds / 2);
+		const limit = ordinary();
+
+		for (const from of [settled, nodding]) {
+			const turn = largestTurn(runFrom(from), from);
+
+			expect(turn.yaw).toBeLessThanOrEqual(limit.yaw);
+			expect(turn.pitch).toBeLessThanOrEqual(limit.pitch);
+		}
+	});
+
+	const seeds = Array.from({ length: 60 }, (_, index) => index + 1);
+	/** The seconds after `from` at which `value` first falls below what it was. */
+	const secondsUntilItFalls = (poses: FigurePose[], from: number, value: (pose: FigurePose) => number): number => poses.slice(from).findIndex((pose) => value(pose) < value(poses[from - 1]!) - 1e-9) * frameSeconds;
+	const ends = [
+		['thinking', (frame: number) => (frame < settled ? thinking : idle), () => null, (pose: FigurePose) => Math.abs(pose.posture.roll)],
+		['listening', () => idle, (frame: number) => (frame < settled ? leftEdge : null), (pose: FigurePose) => pose.trunkLean]
+	] as const;
+
+	it.each(ends)('leaves %s at a drawn moment of its own, within 0.4 seconds', (_, factsAt, speakerAtFrame, value) => {
+		const moments = seeds.map((figure) => secondsUntilItFalls(watch(settled + 100, factsAt, false, speakerAtFrame, () => null, seededRandom(figure)), settled, value));
+
+		expect(Math.min(...moments)).toBeGreaterThan(0);
+		expect(Math.max(...moments)).toBeLessThanOrEqual(0.4);
+		expect(Math.max(...moments) - Math.min(...moments)).toBeGreaterThan(0.2);
+	});
+
+	it.each(ends)('leaves %s sooner than it reacts to its beginning', (_, factsAt, speakerAtFrame, value) => {
+		seeds.forEach((figure) => {
+			const poses = watch(settled + 100, factsAt, false, speakerAtFrame, () => null, seededRandom(figure));
+
+			expect(secondsUntilItFalls(poses, settled, value)).toBeLessThan(poses.findIndex((pose) => value(pose) > 0) * frameSeconds);
+		});
+	});
+
+	it.each(ends)('leaves %s at once under reduced motion', (_, factsAt, speakerAtFrame, value) => {
+		const poses = watch(settled + 1, factsAt, true, speakerAtFrame);
+
+		expect(value(poses[settled - 1]!)).toBeGreaterThan(0);
+		expect(value(poses[settled]!)).toBe(0);
+	});
+
+	it.each(ends)('gives %s way in the frame the agent speaks, also while it is being left', (_, factsAt, speakerAtFrame, value) => {
+		for (const speechFrom of [settled, settled + 5]) {
+			const poses = watch(speechFrom + 100, (frame) => (frame < speechFrom ? factsAt(frame) : speaking), false, speakerAtFrame);
+
+			expect(value(poses[speechFrom]!)).toBeLessThan(value(poses[speechFrom - 1]!));
+		}
+	});
+
+	it.each([
+		['the thought with its pose', (frame: number) => (frame >= settled && frame < settled + 5 ? idle : thinking), () => null, () => thinking, (): SpeakerOffset | null => null],
+		['listening with its nods', () => idle, (frame: number) => (frame >= settled && frame < settled + 5 ? null : leftEdge), () => idle, () => leftEdge]
+	])('goes on with %s without a break when it begins again before it is left', (_, factsAt, speakerAtFrame, unbrokenFactsAt, unbrokenSpeakerAt) => {
+		expect(watch(1200, factsAt, false, speakerAtFrame)).toEqual(watch(1200, unbrokenFactsAt, false, unbrokenSpeakerAt));
+	});
+
+	it('goes on listening to the old speaker while a new one that begins before it is left waits its reaction', () => {
+		const poses = watch(settled + 200, () => idle, false, (frame) => (frame < settled ? leftEdge : frame < settled + 5 ? null : rightEdge));
+
+		poses.slice(settled).forEach((pose) => expect(pose.trunkLean).toBeGreaterThanOrEqual(poses[settled - 1]!.trunkLean));
+		expect(poses.at(-1)!.look.yaw).toBeGreaterThan(0);
 	});
 });
 
