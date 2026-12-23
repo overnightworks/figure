@@ -634,8 +634,9 @@ export function createFigureMotion(idleRandom: () => number, stateRandom: () => 
 			const step = Math.min(elapsedSeconds, longestStepSeconds);
 			const base = idle.advance(elapsedSeconds, reducedMotion);
 			const thought = thoughts.advance(step, facts, reducedMotion);
-			const attended = attention.advance(step, speaker, facts.speaking || thought !== null, reducedMotion);
-			const heard = facts.speaking || thought !== null ? null : attended;
+			const listeningHidden = facts.speaking || thought !== null;
+			const attended = attention.advance(step, speaker, listeningHidden, reducedMotion);
+			const heard = listeningHidden ? null : attended;
 			const listening = heard !== null;
 			const nodPitch = nodding.advance(step, listening, reducedMotion);
 			const voice = mouthMotion.advance(step, facts.speaking ? mouth : null, reducedMotion);
