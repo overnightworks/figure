@@ -1,8 +1,8 @@
 import { figureLookWith, loadDrawing } from './figureLook.js';
 import type { Look, LookHandle, LookOptions } from './lookOptions.js';
-import { runLooks } from './lookStep.js';
+import { runLooks, type LookStart } from './lookStep.js';
 
-export type { FigureLook, Look, LookEnd, LookHandle, LookOptions, LookReport } from './lookOptions.js';
+export type { FigureLook, Look, LookEnd, LookHandle, LookOptions, LookReport, VideoLook } from './lookOptions.js';
 export type { FigureMood } from './expressions.js';
 export type { FigureFraming } from './framings.js';
 export type { FigureGesture } from './gestures.js';
@@ -10,18 +10,24 @@ export type { SpokenSound, SpokenSounds } from './mountOptions.js';
 
 const figureLook = figureLookWith(loadDrawing);
 
+/** Tries a look by its kind. */
+const startLook: LookStart = (host, look, facts, tell) => {
+	if (look.kind === 'video') throw new Error('no video look yet');
+	return figureLook(host, look, facts, tell);
+};
+
 /** The code a look of each kind needs before it can show. */
-const codeOfKind: Readonly<Record<Look['kind'], () => Promise<unknown>>> = { figure: loadDrawing };
+const codeOfKind: Readonly<Record<Look['kind'], () => Promise<unknown>>> = { figure: loadDrawing, video: async () => undefined };
 
 /**
- * Shows the first of `looks` that draws, in the order given, in `host`, which holds nothing else: a figure look is drawn into a
- * `<canvas>` added to it, whose size the app's stylesheet gives. A look that ends is not tried again, and the next one follows. One step
- * lives on a host at a time: the app disposes a step, or waits for its `none`, before it calls `show` on that host again. It returns the
- * handle at once and never throws.
+ * Shows an agent's looks in `host`, a positioned element that holds nothing else: the first of `looks` that draws, in the order given. While
+ * a video look loads, the figure behind it is tried too and stands in until the video has drawn. A look is one element added to the host, a
+ * `<canvas>` or a `<video>`, whose size the app's stylesheet gives; it stays out of sight and out of the layout until it is shown. One step
+ * lives on a host at a time: the app disposes a step before it calls `show` on that host again. It returns the handle at once and never throws.
  */
 export function show(host: HTMLElement, looks: readonly Look[], options?: LookOptions): LookHandle {
 	const onReport = options?.onReport;
-	return runLooks(figureLook, host, looks, (report) => {
+	return runLooks(startLook, host, looks, (report) => {
 		try {
 			onReport?.(report);
 		} catch (error) {

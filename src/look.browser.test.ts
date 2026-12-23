@@ -32,7 +32,7 @@ import { figureLookWith, loadDrawing, type DrawingLoad } from './figureLook.js';
 import { figureFraming } from './framings.js';
 import { figureGesture } from './gestures.js';
 import type { FigureLook, LookHandle, LookReport } from './lookOptions.js';
-import { runLooks } from './lookStep.js';
+import { runLooks, type LookStart } from './lookStep.js';
 import { show } from './look.js';
 import type { SpokenSound } from './mountOptions.js';
 
@@ -77,7 +77,7 @@ describe('a figure look through show', { timeout: 60_000 }, () => {
 	beforeEach(() => {
 		watch = startFigureWatch();
 		stylesheet = document.head.appendChild(document.createElement('style'));
-		stylesheet.textContent = '.look-host > canvas { width: 200px; height: 250px; }';
+		stylesheet.textContent = '.look-host { position: relative; } .look-host > canvas { width: 200px; height: 250px; }';
 	});
 
 	afterEach(async () => {
@@ -125,8 +125,8 @@ describe('a figure look through show', { timeout: 60_000 }, () => {
 		};
 	}
 
-	const shown = (look: FigureLook): LookReport => ({ state: 'shown', look });
-	const ended = (look: FigureLook, reason: Extract<LookReport, { state: 'ended' }>['reason']): LookReport => ({ state: 'ended', look, reason });
+	const shown = (look: FigureLook): LookReport => ({ state: 'shown', look, carriesVoice: false });
+	const ended = (look: FigureLook, reason: Extract<LookReport, { state: 'ended' }>['reason'], wasShown = false): LookReport => ({ state: 'ended', look, reason, wasShown });
 	const none: LookReport = { state: 'none' };
 
 	it('draws the look into one canvas of its own in the host, with no class or style, and reports it shown', async () => {
@@ -140,7 +140,7 @@ describe('a figure look through show', { timeout: 60_000 }, () => {
 
 		expect([...host.children].map((child) => child.tagName)).toEqual(['CANVAS']);
 		expect(host.firstElementChild!.getAttribute('class')).toBeNull();
-		expect(host.firstElementChild!.getAttribute('style')).toBeNull();
+		expect((host.firstElementChild as HTMLCanvasElement).style).toHaveLength(0);
 		expect(host.getAttributeNames()).toEqual(attributesBefore);
 	});
 
@@ -247,17 +247,18 @@ describe('a figure look through show', { timeout: 60_000 }, () => {
 	});
 
 	/** How each ending is made to happen, with the bytes the look's path answers and what the test does once the look is being tried. */
-	const endings: Record<string, { bytes: Uint8Array; slow?: boolean; reason: Extract<LookReport, { state: 'ended' }>['reason']; act?: (look: ReturnType<typeof showLooks>) => Promise<void> }> = {
+	const endings: Record<string, { bytes: Uint8Array; slow?: boolean; reason: Extract<LookReport, { state: 'ended' }>['reason']; wasShown?: boolean; act?: (look: ReturnType<typeof showLooks>) => Promise<void> }> = {
 		'bytes the check refuses': { bytes: new Uint8Array(4), reason: 'refused' },
 		'a context lost after it was shown': {
 			bytes: buildConformantVrm(),
 			reason: 'lost',
+			wasShown: true,
 			act: async (look) => {
 				await look.reported(shown(figureLookOf));
 				loseContext(look.canvas());
 			}
 		},
-		'frames too slow to keep': { bytes: buildConformantVrm(), slow: true, reason: 'slow' },
+		'frames too slow to keep': { bytes: buildConformantVrm(), slow: true, reason: 'slow', wasShown: true },
 		'a context lost while it mounts': {
 			bytes: buildConformantVrm(),
 			reason: 'lost',
@@ -266,7 +267,7 @@ describe('a figure look through show', { timeout: 60_000 }, () => {
 	};
 
 	it.each(Object.keys(endings))('ends on %s, with its canvas gone before it is reported', async (name) => {
-		const { bytes, slow, reason, act } = endings[name]!;
+		const { bytes, slow, reason, wasShown, act } = endings[name]!;
 		if (slow) {
 			watch.end();
 			watch = startFigureWatch(true);
@@ -280,7 +281,7 @@ describe('a figure look through show', { timeout: 60_000 }, () => {
 		});
 		await act?.(look);
 
-		await vi.waitFor(() => expect(look.reports.slice(-2)).toEqual([ended(figureLookOf, reason), none]), { timeout: 30_000 });
+		await vi.waitFor(() => expect(look.reports.slice(-2)).toEqual([ended(figureLookOf, reason, wasShown), none]), { timeout: 30_000 });
 
 		expect(canvasesAtEnd).toBe(0);
 		if (slow) expect(canvas!.getContext('webgl2')!.isContextLost()).toBe(true);
@@ -437,7 +438,12 @@ describe('a figure look through show', { timeout: 60_000 }, () => {
 		};
 		const host = appendHost();
 		const reports: LookReport[] = [];
-		const step = runLooks(figureLookWith(load), host, [figureLookOf], (report) => void reports.push(report));
+		const startFigure = figureLookWith(load);
+		const start: LookStart = (at, look, facts, tell) => {
+			if (look.kind !== 'figure') throw new Error('this step is given a figure look alone');
+			return startFigure(at, look, facts, tell);
+		};
+		const step = runLooks(start, host, [figureLookOf], (report) => void reports.push(report));
 		for (let frame = 0; frame < 5; frame++) await nextFrame();
 
 		step.dispose();
