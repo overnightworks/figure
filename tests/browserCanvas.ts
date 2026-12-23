@@ -284,6 +284,42 @@ export function edgeOf({ pixels, width, height }: { pixels: Uint8Array; width: n
 	return pixelAt(pixels, width, height, 3, Math.floor(height / 2));
 }
 
+const lookHosts: HTMLElement[] = [];
+let lookStylesheet: HTMLStyleElement | undefined;
+
+/** Appends a host as an app gives the look step one: positioned, with a `<canvas>` or a `<video>` in it 200 by 250 pixels. */
+export function appendLookHost(): HTMLElement {
+	if (lookStylesheet === undefined) {
+		lookStylesheet = document.head.appendChild(document.createElement('style'));
+		lookStylesheet.textContent = '.look-host { position: relative; } .look-host > :is(canvas, video) { display: block; width: 200px; height: 250px; }';
+	}
+	const host = document.createElement('div');
+	host.className = 'look-host';
+	document.body.append(host);
+	lookHosts.push(host);
+	return host;
+}
+
+/** Removes every host `appendLookHost` made, and their stylesheet. */
+export function removeLookHosts(): void {
+	lookHosts.splice(0).forEach((host) => host.remove());
+	lookStylesheet?.remove();
+	lookStylesheet = undefined;
+}
+
+/** Resolves with the next `tag` element added to `host`, in the task that added it, so before the look that added it is shown. */
+export function elementAppears<Tag extends 'canvas' | 'video'>(host: HTMLElement, tag: Tag): Promise<HTMLElementTagNameMap[Tag]> {
+	return new Promise((resolve) => {
+		const observer = new MutationObserver((changes) => {
+			const added = changes.flatMap((change) => [...change.addedNodes]).find((node) => node.nodeName === tag.toUpperCase());
+			if (added === undefined) return;
+			observer.disconnect();
+			resolve(added as HTMLElementTagNameMap[Tag]);
+		});
+		observer.observe(host, { childList: true });
+	});
+}
+
 /** Gives the page a user activation, which the browser requires before an audio context runs. */
 export async function activatePage(): Promise<void> {
 	const button = document.createElement('button');

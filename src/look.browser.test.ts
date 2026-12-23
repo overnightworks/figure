@@ -2,9 +2,11 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { cdp } from 'vitest/browser';
 import {
 	activatePage,
+	appendLookHost,
 	centreOf,
 	collectWindowErrors,
 	edgeOf,
+	elementAppears,
 	eyeSpan,
 	faceDifference,
 	green,
@@ -15,6 +17,7 @@ import {
 	mouthRows,
 	nextFrame,
 	readPixels,
+	removeLookHosts,
 	removeSpeakers,
 	sameFramingPixels,
 	speakerAt,
@@ -53,31 +56,14 @@ const sounds: readonly SpokenSound[] = ['a', 'm'].map((ipa, index) => ({ ipa, st
 const insideA = 50;
 const insideM = 150;
 
-/** Resolves with the next canvas added to `host`, in the task that added it, so before its figure's mount has resolved. */
-function canvasAppears(host: HTMLElement): Promise<HTMLCanvasElement> {
-	return new Promise((resolve) => {
-		const observer = new MutationObserver((changes) => {
-			const canvas = changes.flatMap((change) => [...change.addedNodes]).find((node) => node instanceof HTMLCanvasElement);
-			if (canvas === undefined) return;
-			observer.disconnect();
-			resolve(canvas);
-		});
-		observer.observe(host, { childList: true });
-	});
-}
-
 describe('a figure look through show', { timeout: 60_000 }, () => {
 	let watch: FigureWatch;
-	const hosts: HTMLElement[] = [];
 	const steps: LookHandle[] = [];
 	const contexts: AudioContext[] = [];
 	const voices: SyntheticSequence[] = [];
-	let stylesheet: HTMLStyleElement;
 
 	beforeEach(() => {
 		watch = startFigureWatch();
-		stylesheet = document.head.appendChild(document.createElement('style'));
-		stylesheet.textContent = '.look-host { position: relative; } .look-host > canvas { width: 200px; height: 250px; }';
 	});
 
 	afterEach(async () => {
@@ -86,26 +72,17 @@ describe('a figure look through show', { timeout: 60_000 }, () => {
 		watch.end();
 		voices.splice(0).forEach((voice) => voice.stop());
 		removeSpeakers();
-		hosts.splice(0).forEach((host) => host.remove());
-		stylesheet.remove();
+		removeLookHosts();
 		await Promise.all(contexts.splice(0).map((context) => (context.state === 'closed' ? undefined : context.close())));
 		await cdp().send('Emulation.setEmulatedMedia', { features: [] });
 	});
-
-	function appendHost(): HTMLElement {
-		const host = document.createElement('div');
-		host.className = 'look-host';
-		document.body.append(host);
-		hosts.push(host);
-		return host;
-	}
 
 	/**
 	 * A step over `looks` on a host of its own. `reports` are what it told, in order; the watch reads the canvas of each shown look from its
 	 * first picture on, and `onReport` hears each report as the app would.
 	 */
 	function showLooks(looks: readonly FigureLook[], onReport: (report: LookReport, host: HTMLElement) => void = () => {}) {
-		const host = appendHost();
+		const host = appendLookHost();
 		const reports: LookReport[] = [];
 		const step = show(host, looks, {
 			onReport: (report) => {
@@ -131,7 +108,7 @@ describe('a figure look through show', { timeout: 60_000 }, () => {
 
 	it('draws the look into one canvas of its own in the host, with no class or style, and reports it shown', async () => {
 		scriptFetch({ [figurePath]: buildConformantVrm() });
-		const host = appendHost();
+		const host = appendLookHost();
 		const attributesBefore = host.getAttributeNames();
 		const reports: LookReport[] = [];
 		steps.push(show(host, [figureLookOf], { onReport: (report) => void reports.push(report) }));
@@ -160,7 +137,7 @@ describe('a figure look through show', { timeout: 60_000 }, () => {
 			if (!whileMounting) look.step.frame(figureFraming.upperBody);
 		});
 		look.step.frame(figureFraming.face);
-		const canvas = await canvasAppears(look.host);
+		const canvas = await elementAppears(look.host, 'canvas');
 		if (whileMounting) look.step.frame(figureFraming.upperBody);
 		// The figure's frames are stepped from before its loop starts, so no frame of the page eases past what the steps read.
 		await watch.takeOverFrames();
@@ -262,7 +239,7 @@ describe('a figure look through show', { timeout: 60_000 }, () => {
 		'a context lost while it mounts': {
 			bytes: buildConformantVrm(),
 			reason: 'lost',
-			act: async (look) => void loseContext(await canvasAppears(look.host))
+			act: async (look) => void loseContext(await elementAppears(look.host, 'canvas'))
 		}
 	};
 
@@ -291,7 +268,7 @@ describe('a figure look through show', { timeout: 60_000 }, () => {
 		scriptFetch({ [figurePath]: new Uint8Array(4), [secondPath]: buildConformantVrm() });
 		const second: FigureLook = { kind: 'figure', path: secondPath };
 		const look = showLooks([figureLookOf, second]);
-		const first = await canvasAppears(look.host);
+		const first = await elementAppears(look.host, 'canvas');
 
 		await look.reported(ended(figureLookOf, 'refused'), shown(second));
 
@@ -321,7 +298,7 @@ describe('a figure look through show', { timeout: 60_000 }, () => {
 		vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout'] });
 		const lookWithClip: FigureLook = { ...figureLookOf, gestures: { wave: clipPath } };
 		const look = showLooks([lookWithClip]);
-		const appeared = canvasAppears(look.host);
+		const appeared = elementAppears(look.host, 'canvas');
 		await Promise.resolve();
 		expect(network.requested(clipPath)).toBe(true);
 
@@ -361,7 +338,7 @@ describe('a figure look through show', { timeout: 60_000 }, () => {
 			await look.reported(shown(lookWithRoom));
 		}],
 		['that arrives while the figure mounts', async (look, room) => {
-			await canvasAppears(look.host);
+			await elementAppears(look.host, 'canvas');
 			room.answer(buildColouredRoomGlb(green));
 			await look.reported(shown(lookWithRoom));
 		}],
@@ -436,7 +413,7 @@ describe('a figure look through show', { timeout: 60_000 }, () => {
 			await loaded;
 			return loadDrawing();
 		};
-		const host = appendHost();
+		const host = appendLookHost();
 		const reports: LookReport[] = [];
 		const startFigure = figureLookWith(load);
 		const start: LookStart = (at, look, facts, tell) => {
@@ -457,7 +434,7 @@ describe('a figure look through show', { timeout: 60_000 }, () => {
 	it('takes the canvas out at once when disposed while the figure mounts, and frees the figure once it is there', async () => {
 		scriptFetch({ [figurePath]: buildConformantVrm() });
 		const look = showLooks([figureLookOf]);
-		const canvas = await canvasAppears(look.host);
+		const canvas = await elementAppears(look.host, 'canvas');
 
 		look.step.dispose();
 
@@ -500,7 +477,7 @@ describe('a figure look through show', { timeout: 60_000 }, () => {
 	it('reads onReport once, so a later change to the app options changes nothing', async () => {
 		const heard: string[] = [];
 		const options = { onReport: (report: LookReport) => void heard.push(`first ${report.state}`) };
-		steps.push(show(appendHost(), [], options));
+		steps.push(show(appendLookHost(), [], options));
 		options.onReport = (report) => void heard.push(`second ${report.state}`);
 
 		await vi.waitFor(() => expect(heard).toHaveLength(1));

@@ -1,6 +1,9 @@
 import { playwright } from '@vitest/browser-playwright';
 import { defineConfig } from 'vitest/config';
 
+/** The browser test files whose page must have had no user gesture. */
+const withoutGesture = ['src/**/*.nogesture.browser.test.ts'];
+
 export default defineConfig({
 	test: {
 		sequence: { shuffle: true },
@@ -20,7 +23,11 @@ export default defineConfig({
 						enabled: true,
 						headless: true,
 						provider: playwright(),
-						instances: [{ browser: 'chromium' }]
+						// The files of an instance share one page, and a click in one of them stays with that page for good.
+						instances: [
+							{ browser: 'chromium', exclude: withoutGesture },
+							{ browser: 'chromium', name: 'browser without a gesture', include: withoutGesture }
+						]
 					}
 				}
 			}

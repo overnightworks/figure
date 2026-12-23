@@ -1,6 +1,7 @@
 import { figureLookWith, loadDrawing } from './figureLook.js';
 import type { Look, LookHandle, LookOptions } from './lookOptions.js';
 import { runLooks, type LookStart } from './lookStep.js';
+import { loadWatch, videoLookWith } from './videoLook.js';
 
 export type { FigureLook, Look, LookEnd, LookHandle, LookOptions, LookReport, VideoLook } from './lookOptions.js';
 export type { FigureMood } from './expressions.js';
@@ -9,15 +10,14 @@ export type { FigureGesture } from './gestures.js';
 export type { SpokenSound, SpokenSounds } from './mountOptions.js';
 
 const figureLook = figureLookWith(loadDrawing);
+const videoLook = videoLookWith(loadWatch);
 
 /** Tries a look by its kind. */
-const startLook: LookStart = (host, look, facts, tell) => {
-	if (look.kind === 'video') throw new Error('no video look yet');
-	return figureLook(host, look, facts, tell);
-};
+const startLook: LookStart = (host, look, facts, tell) =>
+	look.kind === 'video' ? videoLook(host, look, facts, tell) : figureLook(host, look, facts, tell);
 
 /** The code a look of each kind needs before it can show. */
-const codeOfKind: Readonly<Record<Look['kind'], () => Promise<unknown>>> = { figure: loadDrawing, video: async () => undefined };
+const codeOfKind: Readonly<Record<Look['kind'], () => Promise<unknown>>> = { figure: loadDrawing, video: loadWatch };
 
 /**
  * Shows an agent's looks in `host`, a positioned element that holds nothing else: the first of `looks` that draws, in the order given. While
