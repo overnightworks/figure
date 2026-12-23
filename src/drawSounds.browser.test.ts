@@ -206,7 +206,7 @@ describe('a figure whose agent speaks with sounds', () => {
 
 		handle.speak({ voice: sequence.output, sounds: sequence.sounds });
 
-		// One step apart, the head has all but stood still, so the pictures after the call are judged against the one before it: a mouth that went to rest and began to rise again falls short of it.
+		// The pictures after the call are judged against the one before it. The first is one step apart, the head all but still; for the later ones `shift` allows for the nose's movement. A mouth that went to rest and began to rise again falls short.
 		await expectMouthHolds(canvas, open, (rows, shift) => rows >= open.rows - swayRows - shift);
 	});
 
