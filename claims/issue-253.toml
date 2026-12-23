@@ -1,8 +1,0 @@
-claim_id = "e660fcf765974fafa20dcf6acb37b242"
-agent = "Claude f80981d9-5ce8-4998-b377-311a872bb5e0"
-role = "builder"
-base = "8377bb3f7309f0143be3fe888c3de8e237c4798d"
-branch = "claude/issue-253-the-drawing-export-leaves-figure-s-publi"
-scope = [".aco/ahead-of-caller.toml", ".github/workflows/release.yml", "AGENTS.md", "README.md", "docs/ARCHITECTURE.md", "package.json", "scripts/check_packed_tarball.sh", "scripts/measure_bundle_size.mjs", "src/draw.browser.test.ts", "src/draw.ts", "src/drawClips.browser.test.ts", "src/drawDriving.browser.test.ts", "src/drawFraming.browser.test.ts", "src/drawRoom.browser.test.ts", "src/drawSounds.browser.test.ts", "src/drawSpeaking.browser.test.ts", "tests/e2e", "tests/figureWatch.ts", "tests/stage/main.ts"]
-opened_commit = "71317e944de4dbc261c1f6981c45d45f08ee766f"
-whole_reason = "Removing one export changes the manifest, its proofs and every document that names it at once; a part alone would leave them contradicting each other."
