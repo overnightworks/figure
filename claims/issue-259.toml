@@ -1,7 +1,0 @@
-claim_id = "b6347fdb6f484352b0745a23ef173af8"
-agent = "Claude f80981d9-5ce8-4998-b377-311a872bb5e0"
-role = "builder"
-base = "e669388689d0b58044fe08343a009f6fac9af2f6"
-branch = "claude/issue-259-release-0-12-0-carries-the-look-step-and"
-scope = ["README.md", "package.json"]
-opened_commit = "a169565da9ea7d453832a95a649e12772819e93a"
