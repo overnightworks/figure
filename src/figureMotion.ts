@@ -393,20 +393,20 @@ function createThoughtBlend(pace: number): ThoughtBlend {
 }
 
 interface AttentionMotion {
-	advance(step: number, speaker: SpeakerOffset | null, speaking: boolean, reducedMotion: boolean): SpeakerOffset | null;
+	advance(step: number, speaker: SpeakerOffset | null, leaveAtOnce: boolean, reducedMotion: boolean): SpeakerOffset | null;
 }
 
 /**
  * Whom the figure turns to: a new speaker after its moment, and the old one, where it last was, until then; once nobody speaks,
- * nobody after a drawn moment, or at once when the agent speaks.
+ * nobody after a drawn moment, or at once where the caller says so: what hides the listening then must not give way to a gone speaker.
  */
 function createAttention(random: () => number, own: Manner): AttentionMotion {
 	const leaving = createLeaving(random, own);
 	let attended: SpeakerOffset | null = null;
 	let waiting: { who: object; seconds: number; moment: number } | null = null;
 	return {
-		advance(step, speaker, speaking, reducedMotion) {
-			const kept = leaving.keeps(step, speaker === null && attended !== null, speaking || reducedMotion);
+		advance(step, speaker, leaveAtOnce, reducedMotion) {
+			const kept = leaving.keeps(step, speaker === null && attended !== null, leaveAtOnce || reducedMotion);
 			if (speaker === null || speaker.who === attended?.who) {
 				waiting = null;
 				if (!kept) attended = speaker;
@@ -634,7 +634,7 @@ export function createFigureMotion(idleRandom: () => number, stateRandom: () => 
 			const step = Math.min(elapsedSeconds, longestStepSeconds);
 			const base = idle.advance(elapsedSeconds, reducedMotion);
 			const thought = thoughts.advance(step, facts, reducedMotion);
-			const attended = attention.advance(step, speaker, facts.speaking, reducedMotion);
+			const attended = attention.advance(step, speaker, facts.speaking || thought !== null, reducedMotion);
 			const heard = facts.speaking || thought !== null ? null : attended;
 			const listening = heard !== null;
 			const nodPitch = nodding.advance(step, listening, reducedMotion);

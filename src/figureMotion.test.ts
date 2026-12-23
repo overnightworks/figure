@@ -594,6 +594,13 @@ describe('the figure motion leaving a state', () => {
 		poses.slice(settled).forEach((pose) => expect(pose.trunkLean).toBeGreaterThanOrEqual(poses[settled - 1]!.trunkLean));
 		expect(poses.at(-1)!.look.yaw).toBeGreaterThan(0);
 	});
+
+	it('does not turn back to a speaker who stopped as the thought over the listening ended', () => {
+		const run = (quietFrom: number) => watch(settled + 200, (frame) => (frame < settled ? thinking : idle), false, (frame) => (frame < quietFrom ? leftEdge : null));
+
+		// The speaker stops with the thought's end, or a moment after it while the thought is still being left.
+		for (const quietFrom of [settled, settled + 5]) expect(run(quietFrom)).toEqual(run(settled - 100));
+	});
 });
 
 describe('the figure motion while the agent speaks', () => {
