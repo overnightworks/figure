@@ -352,13 +352,15 @@ describe('the figure motion while someone speaks', () => {
 	it('lets a nod under way die away when listening ends, and does not resume it when listening comes back', () => {
 		const begin = pitchesOf(watch(600, () => idle, false, () => speakerLeft)).findIndex((pitch) => pitch > 0);
 		const cut = begin + 20;
-		const back = cut + 200;
-		const pitches = pitchesOf(watch(back + 100, () => idle, false, (frame) => (frame < cut || frame >= back ? speakerLeft : null)));
-		const afterwards = pitches.slice(cut + 40);
+		// Listening has been left by then, and the cut nod would still be running when the figure listens again.
+		const back = cut + 20;
+		const returned = back + reactionFrames + atSecond(listeningNod.firstSeconds[0]);
+		const pitches = pitchesOf(watch(returned, () => idle, false, (frame) => (frame < cut || frame >= back ? speakerLeft : null)));
+		const dying = pitches.slice(back - 3);
 
-		expect(pitches[cut - 1]!).toBeGreaterThan(0);
-		afterwards.slice(1).forEach((pitch, index) => expect(pitch).toBeLessThanOrEqual(afterwards[index]!));
-		expect(pitches[back - 1]!).toBeCloseTo(0, 3);
+		expect(dying.at(0)!).toBeGreaterThan(dying.at(1)!);
+		expect(dying.at(1)!).toBeGreaterThan(0);
+		dying.slice(1).forEach((pitch, index) => expect(pitch).toBeLessThanOrEqual(dying[index]!));
 	});
 
 	it.each([
