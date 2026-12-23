@@ -3,12 +3,6 @@ import { mountWithLoads } from './figureMount.js';
 import { loadRoom } from './roomLoader.js';
 import type { FigureHandle, MountOptions } from './mountOptions.js';
 
-export { figureSignal, type FigureSignal } from './signals.js';
-export type { FigureMood } from './expressions.js';
-export type { FigureGesture } from './gestures.js';
-export type { FigureFraming } from './framings.js';
-export type { FigureHandle, MountOptions, SpokenSound, SpokenSounds } from './mountOptions.js';
-
 /**
  * Draws the VRM in `bytes` into `canvas`, whose CSS size the host owns, and keeps it alive: the figure breathes, sways, blinks and
  * glances, or only blinks while the page asks for reduced motion, shows that its agent thinks while the host reports it through

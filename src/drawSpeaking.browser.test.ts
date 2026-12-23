@@ -7,7 +7,7 @@ import { chinPoseShare, drawNear, startFigureWatch, type FigureWatch } from '../
 import { flattenedRows, mouthReader, openedRows, rowsPerShiftedPixel, stillPictures, swayRows, type MouthPicture } from '../tests/mouthReader.js';
 import { syntheticVoice, type SyntheticVoice } from '../tests/syntheticVoice.js';
 import { figureMood, mouthShape, type FigureMood, type MouthShape } from './expressions.js';
-import type { FigureHandle } from './draw.js';
+import type { FigureHandle } from './mountOptions.js';
 import { figureSignal } from './signals.js';
 import { analysisWindowLength } from './vowelWeights.js';
 

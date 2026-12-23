@@ -24,10 +24,6 @@
       "types": "./dist/profile.d.ts",
       "default": "./dist/profile.js"
     },
-    "./draw": {
-      "types": "./dist/draw.d.ts",
-      "default": "./dist/draw.js"
-    },
     "./look": {
       "types": "./dist/look.d.ts",
       "default": "./dist/look.js"

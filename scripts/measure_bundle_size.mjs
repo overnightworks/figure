@@ -1,6 +1,7 @@
 // Prints the gzip size of a production bundle of a consumer that only checks (`checkFigure` from the package root) and of one that
-// also mounts (`mount` from `overnightworks-figure/draw`), both built with Vite from a packed figure tarball installed into a
-// temporary directory that the script removes. A size is the sum of the gzip sizes (level 9) of the bundle's JavaScript files.
+// also shows a figure (`show` from `overnightworks-figure/look`), both built with Vite from a packed figure tarball installed into a
+// temporary directory that the script removes. A size is the sum of the gzip sizes (level 9) of the bundle's JavaScript files, the
+// code loaded on demand included.
 // Usage: node scripts/measure_bundle_size.mjs <tarball>; run it from the repository after `pnpm install`; the tarball is installed without install scripts,
 // and that install reads the registry for three, @pixiv/three-vrm and @pixiv/three-vrm-animation. The release build calls it and puts both lines into the release notes.
 // Exit codes: 0 with the two lines on stdout, 2 for a missing tarball argument, non-zero for a failed install or build.
@@ -19,11 +20,11 @@ console.log(checkFigure(new Uint8Array(0)));
 `
 	},
 	{
-		label: 'check and mount',
+		label: 'check and show',
 		source: `import { checkFigure } from 'overnightworks-figure';
-import { mount } from 'overnightworks-figure/draw';
+import { show } from 'overnightworks-figure/look';
 console.log(checkFigure(new Uint8Array(0)));
-mount(document.createElement('canvas'), new Uint8Array(0));
+show(document.createElement('div'), [{ kind: 'figure', path: '/figure.vrm' }]);
 `
 	}
 ];

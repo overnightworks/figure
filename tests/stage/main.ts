@@ -1,7 +1,9 @@
 import { defaultFraming, isFigureFraming, type FigureFraming } from '../../src/framings.js';
 import { figureGesture } from '../../src/gestures.js';
-import { figureSignal, mount, type FigureHandle, type FigureMood, type FigureSignal, type SpokenSounds } from '../../src/draw.js';
-import type { MouthShape } from '../../src/expressions.js';
+import { mount } from '../../src/draw.js';
+import type { FigureMood, MouthShape } from '../../src/expressions.js';
+import type { FigureHandle, SpokenSounds } from '../../src/mountOptions.js';
+import { figureSignal, type FigureSignal } from '../../src/signals.js';
 import { buildConformantVrm } from '../figureFixtures.js';
 import { buildRoomGlb } from '../roomBuilder.js';
 import { syntheticSequence, syntheticVoice, type SyntheticSequence } from '../syntheticVoice.js';

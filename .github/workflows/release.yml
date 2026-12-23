@@ -94,7 +94,7 @@ jobs:
           fi
 
       # A failing size step fails the build job, so the tag job never starts.
-      - name: Measure the gzip size of a consumer bundle that checks and of one that also mounts
+      - name: Measure the gzip size of a consumer bundle that checks and of one that also shows a figure
         id: sizes
         run: |
           sizes=$(node scripts/measure_bundle_size.mjs "release-files/$TARBALL")
@@ -120,7 +120,7 @@ jobs:
             echo "$integrity"
             echo '```'
             echo
-            echo "The gzip size of a consumer bundle that only checks and of one that also mounts:"
+            echo "The gzip size of a consumer bundle that only checks and of one that also shows a figure through the look step, code loaded on demand included:"
             echo
             echo '```'
             echo "$SIZES"

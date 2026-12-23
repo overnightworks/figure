@@ -5,7 +5,7 @@ import { featuresAfter, raisedWithin, startFigureWatch, type FigureWatch } from 
 import { gestureClips, gestureLengthSeconds } from './gestureClips.js';
 import { loadClip } from './clipLoader.js';
 import type { ClipLoad } from './figureMount.js';
-import type { MountOptions } from './draw.js';
+import type { MountOptions } from './mountOptions.js';
 import { figureGesture, type FigureGesture } from './gestures.js';
 import { clipProfile } from './profile.js';
 import { figureSignal, type FigureSignal } from './signals.js';

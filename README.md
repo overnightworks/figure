@@ -2,10 +2,11 @@
 
 The fleet's VRM 1.0 profile as a check: the framework-free TypeScript ESM package `overnightworks-figure`.
 
-figure ships four things. The check, `figure check <file>` and `checkFigure(bytes)`, tells whether a figure file meets the
+figure ships three things. The check, `figure check <file>` and `checkFigure(bytes)`, tells whether a figure file meets the
 profile's container, VRM and budget rules; its siblings judge a gesture clip (`--as clip`, `checkClip`) and a persona's room,
-one static GLB of unlit materials (`--as room`, `checkRoom`). The drawing, `mount` from `overnightworks-figure/draw`, draws a
-figure that passes into an app's canvas and lets the app drive it: idle motion, thinking, listening, waving and speaking, and the agent's own room behind it. The look step, `show` from `overnightworks-figure/look`, takes an agent's looks as paths the app serves, fetches and draws the first that works and falls back to the next.
+one static GLB of unlit materials (`--as room`, `checkRoom`). The look step, `show` from `overnightworks-figure/look`, takes an
+agent's looks as paths the app serves, fetches and draws the first that works and falls back to the next; the app drives a drawn
+figure, which moves idly, thinks, listens, waves and speaks, with the agent's own room behind it.
 `overnightworks-figure/vocabulary.json` lists the gesture, framing and mood names for a consumer that does not run TypeScript.
 Why figure exists and what it is not: [docs/VISION.md](docs/VISION.md). Its parts: [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md).
 
@@ -21,7 +22,7 @@ node dist/bin.js check --as clip path/to/gesture.vrma
 node dist/bin.js check --as room path/to/room.glb
 ```
 
-`mount` runs the check itself before three parses a byte. An app that wants the verdict earlier, before it keeps a file, calls `checkFigure(bytes)` from the package root, which returns the list of refusals for a file's bytes;
+The look step runs the check itself before three parses a byte. An app that wants the verdict earlier, before it keeps a file, calls `checkFigure(bytes)` from the package root, which returns the list of refusals for a file's bytes;
 it runs in a browser and in Node. `checkClip(bytes)` and `checkRoom(bytes)` do the same for a clip and a room.
 
 ## Show an agent's look
@@ -45,56 +46,32 @@ export function showAgent(host: HTMLElement, figurePath: string, showSymbol: (sh
 | Report | Means | The app |
 |---|---|---|
 | `shown` | the look's first picture is on its element | hides its symbol |
-| `ended` | that look is over for good, for its `reason`, a `LookEnd`: figure's `unsupported`, `refused`, `lost` or `slow`, or `unloaded` when its file or the drawing code did not come | shows its symbol; the next look is tried |
+| `ended` | that look is over for good, for its `reason`, a `LookEnd` | shows its symbol; the next look is tried |
 | `none` | no look is shown and none is left | keeps its symbol |
+
+| `reason` | Means |
+|---|---|
+| `unsupported` | the canvas gives no WebGL 2 context |
+| `refused` | the check refused the file, or loading or drawing failed; `checkFigure(bytes)` names the rules a refused file breaks |
+| `lost` | the canvas's WebGL context was lost, while the figure loaded or after it was drawn |
+| `slow` | the figure's frames are too slow for this device (`src/frameTimeGuard.ts`) |
+| `unloaded` | the figure file or the drawing code did not come |
+
+An ended look is not tried again: an app that wants the figure back calls `show` again, after `none` or `dispose`.
+
+`speak({ voice, sounds })` takes the agent's voice as an audio node and the sounds the speech service timed, and the lips then
+follow them. Each method's behaviour, its edge cases included, is the doc comment of `FigureHandle` in `src/mountOptions.ts`,
+which ships in the package's types. The names `gesture` and `frame` take are the keys of `figureGesture` and `figureFraming`
+(exported from the package root), and the moods are those of `FigureMood` (from `overnightworks-figure/look`).
 
 **The app owns** the host, the size of `host > canvas`, the paths, its symbol and `dispose`. **The package** fetches the figure, its clips and its room from those paths, adds one `<canvas>` to the host per figure look and removes it when the look ends, and writes no class or style. Without `preload`, the drawing code loads when the first figure look is tried. Each type's doc comment in `src/lookOptions.ts` ships with the package.
 
-The step adds the canvas, so the app sizes it by a rule in a stylesheet its page's policy allows. A canvas with no CSS size grows with every frame on a screen with more than one device pixel per CSS pixel. The script policy the package is tested under allows no stylesheet file and no `<style>`; under it the rule goes into a constructed sheet in `document.adoptedStyleSheets`.
+The step adds the canvas, so the app sizes it by a rule in a stylesheet its page's policy allows. A canvas with no CSS size grows with every frame on a screen with more than one device pixel per CSS pixel.
 
-## Mount a figure
-
-An app that shows a figure hands `mount` a canvas and the file's bytes. It shows its own symbol until the figure says
-`drawn`, and again for every signal that ends the figure:
-
-```ts
-import { checkFigure } from 'overnightworks-figure';
-import { mount, type FigureHandle, type FigureSignal } from 'overnightworks-figure/draw';
-
-export async function showFigure(canvas: HTMLCanvasElement, figureUrl: string, showSymbol: (shown: boolean) => void): Promise<FigureHandle> {
-	showSymbol(true);
-	const bytes = new Uint8Array(await (await fetch(figureUrl)).arrayBuffer());
-	// Optional: `mount` runs the same check and answers `refused`; calling it first names the rules a file breaks.
-	console.log(checkFigure(bytes).map((refusal) => refusal.code));
-	return mount(canvas, bytes, { onSignal: (signal: FigureSignal) => showSymbol(signal !== 'drawn') });
-}
-```
-
-`mount` never rejects, and the first signal has reached `onSignal` before it resolves. The app reports facts through the
-returned `FigureHandle` (`think`, `listen`, `speak`, `gesture`, `frame`, `room`, `dispose`) and the figure decides its motion.
-`speak({ voice, sounds })` takes the sounds the speech service timed, and the lips then follow them. Each method's behaviour,
-including its edge cases, is the doc comment of `FigureHandle` in `src/mountOptions.ts`; the options are the doc comments of
-`MountOptions` there, and both ship in the package's types. The names the options and methods take are the keys of
-`figureGesture` and `figureFraming` (exported from the package root) and the moods of `FigureMood` (from `overnightworks-figure/draw`).
-
-| Signal | Means | The app |
-|---|---|---|
-| `drawn` | the first frame is on the canvas | hides its symbol |
-| `unsupported` | the canvas gives no WebGL 2 context | shows its symbol |
-| `refused` | the check refused the bytes, or loading or drawing failed | shows its symbol |
-| `lost` | the canvas's WebGL context was lost, while the figure loaded or after it was drawn | shows its symbol |
-| `slow` | the figure's frames are too slow for this device (`src/frameTimeGuard.ts`) | shows its symbol |
-
-`unsupported`, `refused`, `lost` and `slow` end the figure for good: nothing is drawn after them and the package does
-not restore. An app that wants the figure again mounts it on a fresh canvas, because a canvas whose context was lost or
-freed cannot give another.
-
-**The app owns** the canvas and its CSS size, the fetch of the bytes, its symbol and `dispose`. **`mount` does** the
-rest, never writes the canvas's `style` and adds no element to the page.
-
-The page may run under a strict script policy (no inline script, no `eval`, no network beyond its own origin); under it
-the app sizes its canvas through `canvas.style` from script, and `img-src` needs `blob:`. The exact policy the package is
-tested under and why it holds are in [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md).
+The page may run under a strict script policy (no inline script, no `eval`, no network beyond its own origin); `img-src` then
+needs `blob:`. The script policy the package is tested under allows no stylesheet file and no `<style>`; under it the canvas's
+rule goes into a constructed sheet in `document.adoptedStyleSheets`. The exact tested policy and why it holds are in
+[docs/ARCHITECTURE.md](docs/ARCHITECTURE.md).
 
 ## Install
 
@@ -110,10 +87,10 @@ pnpm add https://github.com/overnightworks/figure/releases/download/v0.12.1/over
 ```
 
 pnpm records the tarball's `sha512-` integrity in `pnpm-lock.yaml`, and npm takes the same URL; the value to compare stands at the top of the release's
-notes, below it the gzip size of a bundle that only checks and of one that also mounts.
+notes, below it the gzip size of a bundle that only checks and of one that also shows a figure.
 
-The package brings `three`, `@pixiv/three-vrm` and `@pixiv/three-vrm-animation` as dependencies. Only
-`overnightworks-figure/draw` imports them, and `overnightworks-figure/look` loads it when its first figure look is tried or the app calls `preload('figure')`: a consumer that only checks (the package root, `overnightworks-figure/codes`,
+The package brings `three`, `@pixiv/three-vrm` and `@pixiv/three-vrm-animation` as dependencies. Only the code that draws a
+figure imports them, and `overnightworks-figure/look` loads it when its first figure look is tried or the app calls `preload('figure')`: a consumer that only checks (the package root, `overnightworks-figure/codes`,
 `overnightworks-figure/profile` or the command) loads nothing of three.
 
 `overnightworks-figure/vocabulary.json` is `{"version": 1, "gestures": [...], "framings": [...], "moods": [...]}`, written by the
@@ -145,8 +122,8 @@ profile's values are `figureProfile`, `clipProfile` and `roomProfile` in `src/pr
 - A room follows a convention the check does not judge: metres, +Y up, the floor at y = 0, the figure at the origin facing
   +Z, and the side toward the camera open or back-face culled. A room that breaks it shows wrongly and corrupts nothing.
   The camera sees 20 m at most.
-- A room is drawn behind the figure in every framing, after `drawn`: `mount` does not wait for it. `room(bytes)` replaces it
-  during a call, `room(null)` removes it, and a room that is refused or fails to load gives no signal. A room is static.
+- A room is drawn behind the figure in every framing. The figure does not wait for it, and a room that is refused or fails to
+  load shows none. A room is static.
 
 ## Develop
 
