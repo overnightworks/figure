@@ -574,7 +574,8 @@ export function createFigureMotion(idleRandom: () => number, stateRandom: () => 
 			const voice = mouthMotion.advance(step, facts.speaking ? mouth : null, reducedMotion);
 			const mood = moodMotion.advance(step, facts.speaking ? facts.mood : undefined, reducedMotion);
 			const moodShown = moods.some((name) => mood.weights[name] > mouthUnderMood.shownAbove);
-			const state = thought !== null ? 'thinking' : listening ? 'listening' : null;
+			const listeningState = listening ? 'listening' : null;
+			const state = thought !== null ? 'thinking' : listeningState;
 			const gaze = gazeMotion.advance(gazeFor(thought?.pose, heard, base.glance), state, step, reducedMotion);
 			const jump = jumpShare(thought !== null, facts.speaking);
 			const breathShare = base.breath / breathLean;
