@@ -4,8 +4,8 @@ import { buildConformantVrm, buildVrmGlbWithImages } from '../tests/figureFixtur
 import { buildFigureTexturePng, buildPng } from '../tests/glbBuilder.js';
 import { buildRoomGlb } from '../tests/roomBuilder.js';
 import { centreOf, collectWindowErrors, coversSomething, loseContext, emulateReducedMotion, readPixels, restorePageVisibility, setPageVisibility, spotsOf, nextFrame, requestFrameOwn, useFakeFrameClock, type FrameClock } from '../tests/browserCanvas.js';
-import * as draw from './draw.js';
-import { mount, type FigureHandle } from './draw.js';
+import { mount } from './draw.js';
+import type { FigureHandle } from './mountOptions.js';
 import { figureSignal, type FigureSignal } from './signals.js';
 import { figureGesture } from './gestures.js';
 import { figureFraming } from './framings.js';
@@ -719,9 +719,3 @@ async function emulateDevicePixelRatio(ratio: number): Promise<void> {
 		mobile: false
 	});
 }
-
-describe('the drawing export', () => {
-	it('gives the host mount and the signals alone', () => {
-		expect(Object.keys(draw).sort()).toEqual(['figureSignal', 'mount']);
-	});
-});

@@ -5,7 +5,7 @@ import { cdp } from 'vitest/browser';
 import { buildPng } from '../tests/glbBuilder.js';
 import { startFigureWatch, type FigureWatch } from '../tests/figureWatch.js';
 import { buildColouredRoomGlb, buildRoomGlb } from '../tests/roomBuilder.js';
-import type { MountOptions } from './draw.js';
+import type { MountOptions } from './mountOptions.js';
 import type { RoomLoad } from './figureMount.js';
 import { figureFraming } from './framings.js';
 import { figureSignal, type FigureSignal } from './signals.js';

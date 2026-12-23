@@ -3,7 +3,8 @@ import { cdp } from 'vitest/browser';
 import { emulateReducedMotion, eyeSpan, readPixels, restorePageVisibility, sameFramingPixels, setPageVisibility, spotsOf } from '../tests/browserCanvas.js';
 import { buildConformantVrm } from '../tests/figureFixtures.js';
 import { appendWatchCanvas, eyeSpanMountedIn, eyeSpanNow, eyeSpansUntil, loopStarted, startFigureWatch, type FigureWatch, type WatchedFigure } from '../tests/figureWatch.js';
-import { mount, type MountOptions } from './draw.js';
+import { mount } from './draw.js';
+import type { MountOptions } from './mountOptions.js';
 import { figureFraming, type FigureFraming } from './framings.js';
 
 const framingsWidestLast = [figureFraming.face, figureFraming.shoulders, figureFraming.upperBody, figureFraming.fullBody];

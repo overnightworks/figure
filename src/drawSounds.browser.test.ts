@@ -5,8 +5,7 @@ import { startFigureWatch, type FigureWatch } from '../tests/figureWatch.js';
 import { flattenedRows, mouthReader, openedRows, rowsPerShiftedPixel, stillPictures, swayRows, type MouthPicture } from '../tests/mouthReader.js';
 import { syntheticSequence, type SyntheticSequence } from '../tests/syntheticVoice.js';
 import { mouthShape, type MouthShape } from './expressions.js';
-import type { FigureHandle } from './draw.js';
-import type { SpokenSound } from './mountOptions.js';
+import type { FigureHandle, SpokenSound } from './mountOptions.js';
 
 /** One sound's length in seconds: long enough that a sound lasts through everything a test reads while it plays. */
 const soundSeconds = 100;

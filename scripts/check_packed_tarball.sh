@@ -3,7 +3,8 @@
 # to exit 0 on the test builder's conformant file, 1 on a file that is not GLB and 2 on a missing file; expects `figure check --as clip`
 # to exit 0 on each of figure's base clips, written from the keys of the built gestures, and 1 on the conformant figure; expects
 # `figure check --as room` to exit 0 on the test builder's conformant room and 1 on the conformant figure; expects the declarations
-# of ./draw and ./look, and every declaration they reach through relative imports, to name no three type; then removes three and the @pixiv packages (three-vrm and three-vrm-animation) and expects the check, all three of its kinds, and the package's root, ./codes, ./profile and ./look to work without them; expects `overnightworks-figure/vocabulary.json` to equal, key for key and in order, the gesture keys of the installed root's `figureGesture`, the framing keys of its `figureFraming`, the values of the installed `dist/expressions.js`' `figureMood` and version 1.
+# of every export that has `types`, and every declaration they reach through relative imports, to name no three type; then removes three and the @pixiv packages (three-vrm and three-vrm-animation) and expects the check, all three of its kinds, and the package's root, ./codes, ./profile and ./look to work without them; expects `overnightworks-figure/vocabulary.json` to equal, key for key and in order, the gesture keys of the installed root's `figureGesture`, the framing keys of its `figureFraming`, the values of the installed `dist/expressions.js`' `figureMood` and version 1; expects the import of `overnightworks-figure/draw`,
+# which figure does not export, to fail with ERR_PACKAGE_PATH_NOT_EXPORTED and nothing else.
 # Usage: scripts/check_packed_tarball.sh <tarball>; run it from the repository after `pnpm run build`.
 # Exit codes: 2 for a missing tarball argument, non-zero for any failed expectation or command.
 set -euo pipefail
@@ -46,23 +47,25 @@ test -f "${installed}/dist/look.js"
 node --input-type=module -e '
 import { readFileSync } from "node:fs";
 import { join, resolve } from "node:path";
-const dist = join(process.argv[1], "dist");
-const pending = ["draw.d.ts", "look.d.ts"];
+const installed = process.argv[1];
+const { exports } = JSON.parse(readFileSync(join(installed, "package.json"), "utf8"));
+const entries = Object.values(exports).flatMap(({ types }) => types === undefined ? [] : [join(types)]);
+const pending = [...entries];
 const reached = new Set();
 while (pending.length > 0) {
   const declaration = pending.pop();
   if (reached.has(declaration)) continue;
   reached.add(declaration);
-  const text = readFileSync(join(dist, declaration), "utf8");
+  const text = readFileSync(join(installed, declaration), "utf8");
   for (const [, specifier] of text.matchAll(/(?:from|import\()\s*["\x27]([^"\x27]+)["\x27]/g)) {
     if (/^(three|@pixiv\/)/.test(specifier)) {
-      console.error(`dist/${declaration} names a three type`);
+      console.error(`${declaration} names a three type`);
       process.exit(1);
     }
     if (specifier.startsWith(".")) pending.push(resolve("/", declaration, "..", specifier).slice(1).replace(/\.js$/, ".d.ts"));
   }
 }
-console.log(`${reached.size} declarations read from draw.d.ts and look.d.ts, none names a three type`);
+console.log(`${reached.size} declarations read from ${entries.join(", ")}, none names a three type`);
 ' "${installed}"
 rm -rf "${install_directory}/node_modules/three" "${install_directory}/node_modules/@pixiv"
 npx figure check synthetic.vrm
@@ -82,6 +85,14 @@ await import(path);
 console.log("dist/framingCamera.js imports only relative modules and loads without three");
 ' "${installed}"
 node --input-type=module -e "for (const entry of ['', '/codes', '/profile', '/look']) await import('overnightworks-figure' + entry)"
+node --input-type=module -e '
+const failure = await import("overnightworks-figure/draw").then(() => "nothing", (error) => error.code ?? error.message);
+if (failure !== "ERR_PACKAGE_PATH_NOT_EXPORTED") {
+  console.error(`importing overnightworks-figure/draw fails with ${failure}, not ERR_PACKAGE_PATH_NOT_EXPORTED`);
+  process.exit(1);
+}
+console.log("overnightworks-figure/draw is not exported");
+'
 node --input-type=module -e "const root = await import('overnightworks-figure'); const profile = await import('overnightworks-figure/profile'); if (typeof root.checkRoom !== 'function' || root.roomProfile === undefined || profile.roomProfile === undefined) process.exit(1)"
 node --input-type=module -e '
 import { isDeepStrictEqual } from "node:util";

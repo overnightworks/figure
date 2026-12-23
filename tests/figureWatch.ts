@@ -1,6 +1,7 @@
 // What the browser tests share to watch drawn figures: mounting on canvases, reading each canvas in the task that drew it, and ending the figures.
 import { expect, vi } from 'vitest';
-import { mount, type FigureHandle, type MountOptions } from '../src/draw.js';
+import { mount } from '../src/draw.js';
+import type { FigureHandle, MountOptions } from '../src/mountOptions.js';
 import { loadClip } from '../src/clipLoader.js';
 import { mountWithLoads, type ClipLoad, type RoomLoad } from '../src/figureMount.js';
 import { loadRoom } from '../src/roomLoader.js';

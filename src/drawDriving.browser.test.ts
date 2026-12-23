@@ -5,7 +5,8 @@ import { buildFigureTexturePng } from '../tests/glbBuilder.js';
 import { armTop, centreOf, coversSomething, raisedPixels, removeSpeakers, speakerAt, trackSpeaker, emulateReducedMotion, mouthDepthBelowNose, readPixels, spotsOf, type FaceFeature, type Spot, nextFrame, requestFrameOwn, featuresOfStep, useFakeFrameClock, steppedFrameMilliseconds, type FrameClock } from '../tests/browserCanvas.js';
 import { chinPoseShare, drawNear, appendWatchCanvas, handedFrameTimes, type Picture } from '../tests/figureWatch.js';
 import { seededRandom } from '../tests/figureMotionWatch.js';
-import { mount, type FigureHandle } from './draw.js';
+import { mount } from './draw.js';
+import type { FigureHandle } from './mountOptions.js';
 import { figureSignal, type FigureSignal } from './signals.js';
 import { frameWindowLength } from './frameTimeGuard.js';
 
