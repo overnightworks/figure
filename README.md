@@ -106,7 +106,7 @@ https://github.com/overnightworks/figure/releases/download/v<version>/overnightw
 ```
 
 ```sh
-pnpm add https://github.com/overnightworks/figure/releases/download/v0.11.2/overnightworks-figure-0.11.2.tgz
+pnpm add https://github.com/overnightworks/figure/releases/download/v0.12.0/overnightworks-figure-0.12.0.tgz
 ```
 
 pnpm records the tarball's `sha512-` integrity in `pnpm-lock.yaml`, and npm takes the same URL; the value to compare stands at the top of the release's
