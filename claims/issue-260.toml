@@ -1,8 +1,0 @@
-claim_id = "97928f483d6a43afb6044568ce4204f2"
-agent = "Claude f80981d9-5ce8-4998-b377-311a872bb5e0"
-role = "builder"
-base = "e669388689d0b58044fe08343a009f6fac9af2f6"
-branch = "claude/issue-260-m12-a-figure-s-head-and-hand-move-withou"
-scope = ["docs/ARCHITECTURE.md", "src/drawDriving.browser.test.ts", "src/drawSpeaking.browser.test.ts", "src/figureMotion.test.ts", "src/figureMotion.ts", "src/figureMotionArms.test.ts", "src/figureMotionEyes.test.ts", "src/figureMotionGesture.test.ts", "src/gestureLayer.browser.test.ts", "src/look.browser.test.ts", "src/thinkingPoses.test.ts", "src/thinkingPoses.ts", "tests/figureMotionWatch.ts", "tests/figureWatch.ts"]
-opened_commit = "56b71d1d162dcc9725d715d64d02bd07682b4324"
-whole_reason = "One motion owner changes how a state is left and how the hand rises, and the tests that pin its old steps change with it."
