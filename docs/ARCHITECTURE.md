@@ -2,16 +2,14 @@
 
 ## 1. Context and Scope
 
-figure is a framework-free TypeScript ESM package. It holds the check, the profile's rules for a VRM 1.0 figure: a pure function from a file's bytes to a list of refusals, its siblings for a persona's gesture clip (a `.vrma` file) and room (one static GLB of unlit materials), and the command `figure check [--as clip|room] <file>` around all three; the drawing export `overnightworks-figure/draw`, whose `mount` draws a figure into an app's canvas and keeps it alive until the app disposes it, with a persona's clip and room when the app hands them; and the look export `overnightworks-figure/look`, whose `show` takes an agent's looks in the agent's order, each as a path its app serves, fetches the first, draws it through `mount` into a canvas it adds to the app's host, moves to the next look when one ends and reports which look is shown. Four callers use it: a person or a CI job runs the command in Node, an app calls `show`, an app that holds the bytes calls `mount`, which runs the check before three parses a byte, and an app may run the check itself before it keeps a file, as the fleet's calling standard allows.
+figure is a framework-free TypeScript ESM package. It holds the check, the profile's rules for a VRM 1.0 figure: a pure function from a file's bytes to a list of refusals, its siblings for a persona's gesture clip (a `.vrma` file) and room (one static GLB of unlit materials), and the command `figure check [--as clip|room] <file>` around all three; and the look export `overnightworks-figure/look`, whose `show` takes an agent's looks in the agent's order, each as a path its app serves, fetches the first, draws it into a canvas it adds to the app's host and keeps it alive, with a persona's clips and room when the look names them, moves to the next look when one ends and reports which look is shown. Three callers use it: a person or a CI job runs the command in Node, an app calls `show`, which runs the check before three parses a byte, and an app may run the check itself before it keeps a file, as the fleet's calling standard allows.
 
 ```mermaid
 flowchart LR
     caller["person or CI job"] -->|"figure check [--as clip|room] file"| package
-    app["an app in a browser"] -->|"mount(canvas, bytes)"| package
-    app -.->|"optionally checkFigure(bytes), checkClip(bytes), checkRoom(bytes)"| package
+    app["an app in a browser"] -.->|"optionally checkFigure(bytes), checkClip(bytes), checkRoom(bytes)"| package
     package["overnightworks-figure"] -->|"exit code, lines"| caller
     package -->|"list of refusals"| app
-    package -->|"one drawn frame, a signal"| app
     app -->|"show(host, looks)"| package
     package -->|"a canvas in the host, reports"| app
     package -->|"GET: figure, clips, room"| paths[("the app's own paths")]
@@ -34,7 +32,7 @@ flowchart TD
         check --> codes["codes.ts: the closed set of refusal codes"]
     end
     index["index.ts"] --> check
-    draw["draw.ts: mount, the handle"] --> figureMount["figureMount.ts: the mount's work and the loop"]
+    draw["draw.ts: mount, with the clip and room loaders"] --> figureMount["figureMount.ts: the mount's work and the loop"]
     figureMount --> check
     figureMount --> loaders["figureLoader.ts: GLB into three objects"]
     figureMount --> motion["figureMotion.ts, idleMotion.ts, gestureClips.ts: the pose, pure"]
@@ -42,7 +40,8 @@ flowchart TD
     frame --> framingCamera["framingCamera.ts: where the camera stands and how it eases, pure"]
     figureMount --> voice["voiceTap.ts, vowelWeights.ts, soundMouth.ts: the host's voice and sounds to mouth weights"]
     figureMount --> guard["frameTimeGuard.ts: the slow test, pure"]
-    draw --> signals["signals.ts, gestures.ts, framings.ts: closed sets"] & clipLoader["clipLoader.ts: .vrma into three objects"] & roomLoader["roomLoader.ts: a room GLB into a three scene"]
+    figureMount --> signals["signals.ts, gestures.ts, framings.ts: closed sets"]
+    draw --> clipLoader["clipLoader.ts: .vrma into three objects"] & roomLoader["roomLoader.ts: a room GLB into a three scene"]
     look["look.ts: show, preload"] --> lookStep["lookStep.ts: the looks' order, the kept facts, the reports; pure"]
     look --> figureLook["figureLook.ts: one figure look: fetch, canvas, mount"]
     figureLook -.->|"import() when a figure look is tried or preloaded"| draw
@@ -56,7 +55,7 @@ flowchart TD
 - `check.ts` owns the container rules and their order once for all three profiles; `checkFigure`, `checkClip` and `checkRoom` differ in the profile and in the rules after the container. The rule modules (`vrmRules.ts`, `budgetRules.ts`, `textureRules.ts`, `clipRules.ts`, `clipKeyRules.ts`, `roomRules.ts`, `sceneRules.ts`, `humanoidRules.ts`, `accessorRules.ts`) judge parsed JSON, import only pure modules beside them and each decides one thing, named by its file.
 - `cli.ts` is the one filesystem boundary and the one output owner; `bin.ts` hands it the process streams.
 - `index.ts` exports the three checks, the codes, the three profiles, `figureGesture` and `figureFraming`; `overnightworks-figure/codes` and `/profile` export a subset. No module they reach imports three. `overnightworks-figure/vocabulary.json` is a published artefact owned by `figureGesture`, `figureFraming` and `figureMood`: `scripts/write_vocabulary.mjs` writes it after `tsc`, and `scripts/check_packed_tarball.sh` compares it with the installed sets.
-- `draw.ts` is the one module of `overnightworks-figure/draw`: it exports `mount`, `figureSignal` and the types of `mountOptions.ts` (the handle, the options, the sounds), so no declaration of the export names a three type. `mount` is `figureMount.ts`' `mountWithLoads` given `loadClip` and `loadRoom`; tests give it another parse of either.
+- `draw.ts` is the drawing code's entry, no export of the package: it exports `mount` alone, `figureMount.ts`' `mountWithLoads` given `loadClip` and `loadRoom`; tests give `mountWithLoads` another parse of either. In production only `figureLook.ts` reaches `draw.ts`, by `import()`.
 - `look.ts` is the one module of `overnightworks-figure/look`: it exports `show`, `preload` and the types of `lookOptions.ts`. `lookStep.ts` owns the order of an agent's looks, the facts the app reported last and the reports, as a pure function of the looks and of what each look tells it. `figureLook.ts` is the one module that fetches: it reads a figure look's file, clips and room from the paths the app handed, adds a canvas to the host and hands the bytes to `mount`, which it reaches by `import()` alone. It waits for the clips at most 10 s, because `mount` reads them once and a path that never answers must not hold the figure. `lookOptions.ts` owns the export's types, the endings among them.
 - `figureMount.ts` owns the loop: one animation frame request at a time, the one place that draws. It runs only while the page is visible and the canvas is in the viewport, reads `prefers-reduced-motion` each frame, feeds each frame's interval to `frameTimeGuard.ts` and ends the figure with `slow` or, on `webglcontextlost`, with `lost`. No context is restored.
 - `figureMotion.ts` owns the order of the states (speaking over thinking over listening over idle) and the blending between them, and the manner each figure draws once (reaction, pace, nods, thinking poses): a pure function of the facts the host reported, the elapsed seconds and a source of chance; `thinkingPoses.ts` holds the poses. The host reports a fact and the package decides the motion. `idleMotion.ts` is its idle layer; `gestureClips.ts` owns the clips' keys, the bones a clip plays and their lags. A gesture is a moment, not a state: it is dropped under reduced motion, while the page is hidden and on a figure that ended. A framing and a room are states: they are recorded also while the page is hidden.
@@ -90,7 +89,7 @@ sequenceDiagram
 
 ```mermaid
 sequenceDiagram
-    participant A as app
+    participant A as figureLook.ts
     participant M as figureMount.ts
     participant K as check.ts
     participant L as figureLoader.ts
@@ -199,7 +198,7 @@ A release is made by dispatching `.github/workflows/release.yml` with a version:
 
 **Proof strategy.** Branch coverage is 100 % over the check's cases, the in-process command tests and the browser project (`src/*.browser.test.ts`, headless Chromium through vitest's Playwright provider) together, reported as one `lcov.info`; `bin.ts` is reached only as a process and has no branches. A second layer drives `dist/bin.js` for each exit code, and CI installs the packed tarball into an empty directory and runs it. Synthetic bytes come from builders that share no code with the check (`tests/glbBuilder.ts`, `tests/clipBuilder.ts`, `tests/roomBuilder.ts`); the builder's conformant VRM is proven by the check, the glTF and VRM schemas, the Khronos validator and `mount`. `lookStep.ts` is proven in the Node project against scripted looks, `figureLook.ts` in the browser project through `show`, with `mount` real and the page's `fetch` scripted.
 
-A browser layer (`tests/e2e`, Playwright) packs the tarball, installs it into a temporary consumer, bundles that with Vite and serves it in headless Chromium under the script policy `default-src 'none'; script-src 'self'; connect-src 'self'; img-src 'self' blob:; worker-src 'self'`. It proves that the check runs in a browser on raw bytes, that `mount` gives `drawn`, that `show` draws a figure look from a path of the page's origin and loads the drawing code only once it is asked, and that loading code, files and textures breaks no part of the policy.
+A browser layer (`tests/e2e`, Playwright) packs the tarball, installs it into a temporary consumer, bundles that with Vite and serves it in headless Chromium under the script policy `default-src 'none'; script-src 'self'; connect-src 'self'; img-src 'self' blob:; worker-src 'self'`. It proves that the check runs in a browser on raw bytes, that `show` draws a figure look, with its texture, from a path of the page's origin and loads the drawing code only once it is asked, and that loading code, files and textures breaks no part of the policy.
 
 ## 6. Constraints and reasons
 
