@@ -1,7 +1,0 @@
-claim_id = "d44036d80a634c1ab0b7d82038dcea06"
-agent = "Claude f80981d9-5ce8-4998-b377-311a872bb5e0"
-role = "builder"
-base = "9ae0b56c1ef64304efdb9c4f3c069c87e8fc0b8c"
-branch = "claude/issue-267-release-0-13-0-an-app-shows-an-agent-thr"
-scope = ["README.md", "package.json"]
-opened_commit = "07f77e32dbaa209e698c43e2463ca2332bb1e9d7"
