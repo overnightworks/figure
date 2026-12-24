@@ -6,4 +6,9 @@ reason = "The room swap behind the handle's room, in-call change and room(null),
 [[code]]
 path = "src/lookStep.ts"
 item = "overnightworks/hopin#1602"
-reason = "The move to a next look has no second look until hopin hands a video look."
+reason = "The move to a next look, the new order and mute have no app that hands a video look until hopin does."
+
+[[code]]
+path = "src/videoLook.ts"
+item = "overnightworks/hopin#1602"
+reason = "No app hands a video look until hopin does."

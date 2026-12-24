@@ -3,7 +3,7 @@
 # to exit 0 on the test builder's conformant file, 1 on a file that is not GLB and 2 on a missing file; expects `figure check --as clip`
 # to exit 0 on each of figure's base clips, written from the keys of the built gestures, and 1 on the conformant figure; expects
 # `figure check --as room` to exit 0 on the test builder's conformant room and 1 on the conformant figure; expects the declarations
-# of every export that has `types`, and every declaration they reach through relative imports, to name no three type; then removes three and the @pixiv packages (three-vrm and three-vrm-animation) and expects the check, all three of its kinds, and the package's root, ./codes, ./profile and ./look to work without them; expects `overnightworks-figure/vocabulary.json` to equal, key for key and in order, the gesture keys of the installed root's `figureGesture`, the framing keys of its `figureFraming`, the values of the installed `dist/expressions.js`' `figureMood` and version 1; expects the import of `overnightworks-figure/draw`,
+# of every export that has `types`, and every declaration they reach through relative imports, to name no type of three or of video's browser package, which the install leaves out; then removes three and the @pixiv packages (three-vrm and three-vrm-animation) and expects the check, all three of its kinds, and the package's root, ./codes, ./profile and ./look to work without them; expects a file that imports every type of ./look to compile with the repository's `tsc` under `strict` with no library check skipped; expects `overnightworks-figure/vocabulary.json` to equal, key for key and in order, the gesture keys of the installed root's `figureGesture`, the framing keys of its `figureFraming`, the values of the installed `dist/expressions.js`' `figureMood` and version 1; expects the import of `overnightworks-figure/draw`,
 # which figure does not export, to fail with ERR_PACKAGE_PATH_NOT_EXPORTED and nothing else.
 # Usage: scripts/check_packed_tarball.sh <tarball>; run it from the repository after `pnpm run build`.
 # Exit codes: 2 for a missing tarball argument, non-zero for any failed expectation or command.
@@ -42,6 +42,7 @@ status=0; npx figure check --as room synthetic.vrm || status=$?
 test "${status}" -eq 1
 
 installed="${install_directory}/node_modules/overnightworks-figure"
+test ! -e "${install_directory}/node_modules/overnightworks-video-browser"
 test -f "${installed}/dist/draw.js"
 test -f "${installed}/dist/look.js"
 node --input-type=module -e '
@@ -58,14 +59,14 @@ while (pending.length > 0) {
   reached.add(declaration);
   const text = readFileSync(join(installed, declaration), "utf8");
   for (const [, specifier] of text.matchAll(/(?:from|import\()\s*["\x27]([^"\x27]+)["\x27]/g)) {
-    if (/^(three|@pixiv\/)/.test(specifier)) {
-      console.error(`${declaration} names a three type`);
+    if (/^(three|@pixiv\/|overnightworks-video-browser)/.test(specifier)) {
+      console.error(`${declaration} names a type of ${specifier}`);
       process.exit(1);
     }
     if (specifier.startsWith(".")) pending.push(resolve("/", declaration, "..", specifier).slice(1).replace(/\.js$/, ".d.ts"));
   }
 }
-console.log(`${reached.size} declarations read from ${entries.join(", ")}, none names a three type`);
+console.log(`${reached.size} declarations read from ${entries.join(", ")}, none names a type of three or of the video package`);
 ' "${installed}"
 rm -rf "${install_directory}/node_modules/three" "${install_directory}/node_modules/@pixiv"
 npx figure check synthetic.vrm
@@ -85,6 +86,13 @@ await import(path);
 console.log("dist/framingCamera.js imports only relative modules and loads without three");
 ' "${installed}"
 node --input-type=module -e "for (const entry of ['', '/codes', '/profile', '/look']) await import('overnightworks-figure' + entry)"
+cat > look-types.ts <<'TYPES'
+import type { FigureFraming, FigureGesture, FigureLook, FigureMood, Look, LookEnd, LookHandle, LookOptions, LookReport, SpokenSound, SpokenSounds, VideoLook } from 'overnightworks-figure/look';
+
+export type LookTypes = [FigureFraming, FigureGesture, FigureLook, FigureMood, Look, LookEnd, LookHandle, LookOptions, LookReport, SpokenSound, SpokenSounds, VideoLook];
+TYPES
+"${repository}/node_modules/.bin/tsc" --noEmit --strict --skipLibCheck false --target es2022 --module esnext --moduleResolution bundler --lib es2022,dom look-types.ts
+echo "the types of overnightworks-figure/look compile without the video package"
 node --input-type=module -e '
 const failure = await import("overnightworks-figure/draw").then(() => "nothing", (error) => error.code ?? error.message);
 if (failure !== "ERR_PACKAGE_PATH_NOT_EXPORTED") {

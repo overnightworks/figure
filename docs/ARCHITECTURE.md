@@ -2,7 +2,7 @@
 
 ## 1. Context and Scope
 
-figure is a framework-free TypeScript ESM package with two parts. The check is a pure function from a VRM 1.0 figure's bytes to a list of refusals, with siblings for a persona's gesture clip (a `.vrma` file) and room (one static GLB of unlit materials) and the command `figure check [--as clip|room] <file>` around all three. The look export `overnightworks-figure/look` shows an agent: `show` takes the agent's looks in the agent's order, each a path its app serves, draws the first that works into a canvas it adds to the app's host and reports which look is shown. A person or a CI job runs the command in Node; an app calls `show`, which checks a figure before three parses a byte, and may run the check itself before it keeps a file.
+figure is a framework-free TypeScript ESM package with two parts. The check is a pure function from a VRM 1.0 figure's bytes to a list of refusals, with siblings for a persona's gesture clip (a `.vrma` file) and room (one static GLB of unlit materials) and the command `figure check [--as clip|room] <file>` around all three. The look export `overnightworks-figure/look` shows an agent: `show` takes the agent's looks in the agent's order, each as a path its app serves, shows the first that works in the app's host, a figure it draws or a live video, moves to the next look when one ends and reports which look is shown. A person or a CI job runs the command in Node; an app calls `show`, which checks a figure before three parses a byte, and may run the check itself before it keeps a file.
 
 ```mermaid
 flowchart LR
@@ -11,9 +11,11 @@ flowchart LR
     package["overnightworks-figure"] -->|"exit code, lines"| caller
     package -->|"list of refusals"| app
     app -->|"show(host, looks)"| package
-    package -->|"a canvas in the host, reports"| app
+    package -->|"a canvas or a video in the host, reports"| app
     package -->|"GET: figure, clips, room"| paths[("the app's own paths")]
     file[("figure file<br/>untrusted")] -.->|"bytes"| package
+    package -->|"POST, DELETE: a video's viewer"| paths
+    video[("video service")] -->|"WebRTC, direct or relayed:<br/>picture and voice"| package
 ```
 
 *Who calls the package and what crosses its edge; derived from `package.json` (`bin`, `exports`) and `src/`.*
@@ -45,6 +47,9 @@ flowchart TD
     look["look.ts: show, preload"] --> lookStep["lookStep.ts: the looks' order, the kept facts, the reports; pure"]
     look --> figureLook["figureLook.ts: one figure look: fetch, canvas, mount"]
     figureLook -.->|"import() when a figure look is tried or preloaded"| draw
+    look --> videoLook["videoLook.ts: one video look"]
+    figureLook & videoLook --> hideUntilShown["hideUntilShown.ts: a loading look is unseen"]
+    videoLook -.->|"import()"| watch[["overnightworks-video-browser"]]
     lookStep --> lookOptions["lookOptions.ts: the export's types, the closed set of endings"] --> signals
 ```
 
@@ -55,7 +60,7 @@ flowchart TD
 - `cli.ts` is the one filesystem boundary and the one output owner.
 - No module that `index.ts`, `/codes` or `/profile` reaches imports three. `overnightworks-figure/vocabulary.json` is written from the gesture, framing and mood sets after `tsc`, and `scripts/check_packed_tarball.sh` compares it with the installed sets.
 - `draw.ts` is the drawing code's entry, no export of the package: `mount`, which in production only `figureLook.ts` reaches, by `import()`.
-- `look.ts` is the one module of `overnightworks-figure/look`. `lookStep.ts`, pure, owns the order of an agent's looks, the facts the app reported last and the reports. `figureLook.ts` is the one module that fetches: a figure look's file, clips and room.
+- `look.ts` is the one module of `overnightworks-figure/look`. `lookStep.ts`, pure, owns the order of an agent's looks, the facts the app reported last and the reports. `figureLook.ts` is the one module that calls `fetch`: a figure look's file, clips and room. `videoLook.ts` alone names video's browser package, an optional peer, by `import()`; its `watch` owns the connection. A figure behind a video look is its fallback, while the video loads and after it ends.
 - `figureMount.ts` owns the loop, the one place that draws; it runs only while the page is visible and the canvas is in the viewport, and ends a figure that is too slow or lost its context, with no restore.
 - `figureMotion.ts` owns the order of the states (speaking over thinking over listening over idle) and the blending between them, pure. The host reports a fact and the package decides the motion.
 - `framingCamera.ts`, pure, owns where the camera stands; the camera does not depend on the room, so the far plane bounds how deep a room can show. `figureFrame.ts` owns the picture.
@@ -93,7 +98,7 @@ sequenceDiagram
     S-->>A: onReport(none), once no look is left
 ```
 
-*`show`'s one flow; derived from `src/lookStep.ts` and `src/figureLook.ts`. The loop waits at a shown look until that look ends; `dispose` ends everything with no report.*
+*`show`'s flow for figure looks; derived from `src/lookStep.ts` and `src/figureLook.ts`. A new `order` may try a look ahead of the shown one; `dispose` ends everything with no report.*
 
 `mount` runs the check, takes a WebGL 2 context, loads the figure and draws its first frame, then gives `drawn`; clips and a room follow, checked, without waiting. An error or a failed texture while the figure loads or draws its first frame gives `refused`; a clip or room that fails gives no signal. `mount` never rejects. The loader reads each image through an `<img>`, because three's default fetches a `blob:` URL and the script policy refuses that, and it fails on a buffer outside the GLB, so a file causes no request.
 
@@ -107,11 +112,11 @@ The check runs the container rules, then the file kind's own rules and budgets, 
 
 ## 5. Crosscutting Concepts
 
-**Trust.** A figure file is untrusted input; no code comes from it. The check is about conformance and about protecting phones; it is not an app's security boundary. `mount` runs the check before three sees a byte. The sounds a host passes to `speak` are the host's own input, like the voice: the list is checked once per call and held in memory only until the next call. The looks an app hands `show` are the app's own input, like the voice: the step requests exactly the paths they name, with `fetch`'s defaults, and nothing a file names. That a path is the app's own is the app's duty, and the page's policy is the bound. What a path answers is untrusted like any figure file and reaches three only through `mount`.
+**Trust.** A figure file is untrusted input; no code comes from it. The check is about conformance and about protecting phones; it is not an app's security boundary. `mount` runs the check before three sees a byte. The sounds a host passes to `speak` are the host's own input, like the voice: the list is checked once per call and held in memory only until the next call. The looks an app hands `show` are the app's own input, like the voice: the step requests exactly the paths they name, with `fetch`'s defaults, and nothing a file names. That a path is the app's own is the app's duty, and the page's policy is the bound. What a path answers is untrusted like any figure file and reaches three only through `mount`. For a video look `watch` also requests the viewer path its route answers. A look's servers may carry a relay's user name and credential, which figure hands to `watch` alone, holds in memory only, lets go at `dispose` and neither logs nor stores; no token of the video service reaches the page.
 
-**Proof strategy.** Branch coverage is 100 % over the Node and the browser project (`src/*.browser.test.ts`, headless Chromium) together. The process tests drive `dist/bin.js`, and CI runs the command from the packed tarball. Synthetic bytes come from builders that share no code with the check (`tests/glbBuilder.ts`, `tests/clipBuilder.ts`, `tests/roomBuilder.ts`); the conformant VRM is proven by the check, the glTF and VRM schemas, the Khronos validator and `mount`. `lookStep.ts` is proven in the Node project against scripted looks, `figureLook.ts` in the browser project through `show`, with `mount` real and the page's `fetch` scripted.
+**Proof strategy.** Branch coverage is 100 % over the Node and the browser project (`src/*.browser.test.ts`, headless Chromium) together. The process tests drive `dist/bin.js`, and CI runs the command from the packed tarball. Synthetic bytes come from builders that share no code with the check (`tests/glbBuilder.ts`, `tests/clipBuilder.ts`, `tests/roomBuilder.ts`); the conformant VRM is proven by the check, the glTF and VRM schemas, the Khronos validator and `mount`. `lookStep.ts` is proven in the Node project against scripted looks, `figureLook.ts` in the browser project through `show`, with `mount` real and the page's `fetch` scripted, and `videoLook.ts` there with the released `watch` and a peer in the page, its cases without a user gesture in a second browser instance.
 
-A browser layer (`tests/e2e`, Playwright) packs the tarball, installs it into a temporary consumer, bundles that with Vite and serves it in headless Chromium under the script policy `default-src 'none'; script-src 'self'; connect-src 'self'; img-src 'self' blob:; worker-src 'self'`. It proves that the check runs in a browser on raw bytes, that `show` draws a figure look, with its texture, from a path of the page's origin and loads the drawing code only once it is asked, and that loading code, files and textures breaks no part of the policy.
+A browser layer (`tests/e2e`, Playwright) packs the tarball, installs it into a temporary consumer with pnpm, bundles that with Vite, without and with video's package, and serves it in headless Chromium under the script policy `default-src 'none'; script-src 'self'; connect-src 'self'; img-src 'self' blob:; worker-src 'self'`. It proves that the check runs in a browser on raw bytes, that `show` draws a figure look, with its texture, from a path of the page's origin and loads the drawing code only once it is asked, that a video look alone loads video's code and leaves the figure when it ends, and that loading code, files and textures breaks no part of the policy.
 
 ## 6. Constraints and reasons
 

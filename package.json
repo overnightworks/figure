@@ -50,6 +50,14 @@
     "@pixiv/three-vrm-animation": "~3.6.1",
     "three": "~0.187.0"
   },
+  "peerDependencies": {
+    "overnightworks-video-browser": ">=0.5.0 <1.0.0"
+  },
+  "peerDependenciesMeta": {
+    "overnightworks-video-browser": {
+      "optional": true
+    }
+  },
   "devDependencies": {
     "@playwright/test": "^1.66.0",
     "@types/node": "^24.19.5",
@@ -57,6 +65,7 @@
     "@vitest/browser-playwright": "~5.1.2",
     "@vitest/coverage-v8": "~5.1.2",
     "gltf-validator": "^2.0.0-dev.3.10",
+    "overnightworks-video-browser": "https://github.com/overnightworks/video/releases/download/v0.5.0/overnightworks-video-browser-0.5.0.tgz",
     "playwright": "^1.66.0",
     "typescript": "^7.0.2",
     "vite": "^8.4.3",

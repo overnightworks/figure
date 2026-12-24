@@ -1,3 +1,4 @@
+import { hideUntilShown } from './hideUntilShown.js';
 import type { FigureLook, LookEnd } from './lookOptions.js';
 import type { LookAttempt, LookFacts, LookStart } from './lookStep.js';
 import type { FigureHandle } from './mountOptions.js';
@@ -68,11 +69,22 @@ function handOver(figure: FigureHandle, facts: LookFacts, room: Uint8Array | und
 	figure.think(facts.thinking);
 }
 
+/** The verbs a figure look hands to its figure. The step calls them only once the look told `shown`, when the figure is there. A figure has no voice to mute. */
+function figureVerbs(figure: () => FigureHandle): Pick<LookAttempt, 'think' | 'listen' | 'speak' | 'gesture' | 'mute'> {
+	return {
+		think: (working) => figure().think(working),
+		listen: (speaker) => figure().listen(speaker),
+		speak: (sentence) => figure().speak(sentence),
+		gesture: (name) => figure().gesture(name),
+		mute: () => {}
+	};
+}
+
 /**
  * The try of a figure look, with `load` as the load of the drawing code, the seam through which a test controls when it ends: fetches the
  * look's files, loads the code and mounts the figure into a canvas of its own in the host.
  */
-export function figureLookWith(load: DrawingLoad): LookStart {
+export function figureLookWith(load: DrawingLoad): LookStart<FigureLook> {
 	return (host, look, facts, tell) => {
 		const fetching = new AbortController();
 		const awaitingClips = new AbortController();
@@ -102,6 +114,7 @@ export function figureLookWith(load: DrawingLoad): LookStart {
 			const [bytes, gestures, { mount }] = await Promise.all([fetchBytes(look.path, fetching.signal), fetchClips(look.gestures, awaitingClips), load()]);
 			if (over) return;
 			canvas = host.appendChild(document.createElement('canvas'));
+			const reveal = hideUntilShown(canvas);
 			const mounted = await mount(canvas, bytes, {
 				gestures,
 				framing: facts.framing,
@@ -115,18 +128,11 @@ export function figureLookWith(load: DrawingLoad): LookStart {
 			figure = mounted;
 			handOver(mounted, facts, roomBytes);
 			frame = framingOnceLooping(mounted, canvas, facts);
+			reveal();
 			tell.shown();
 		};
 		draw().catch(() => end('unloaded'));
 
-		// The verbs come only once the look told `shown`, when the figure is there.
-		return {
-			stop: release,
-			think: (working) => figure!.think(working),
-			listen: (speaker) => figure!.listen(speaker),
-			speak: (sentence) => figure!.speak(sentence),
-			gesture: (name) => figure!.gesture(name),
-			frame: (name) => frame!(name)
-		};
+		return { ...figureVerbs(() => figure!), carriesVoice: false, stop: release, frame: (name) => frame!(name) };
 	};
 }

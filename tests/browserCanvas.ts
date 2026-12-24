@@ -1,6 +1,8 @@
-// What the browser tests share to read a drawn canvas: its pixels, the face's features in them, the mouth's opening and the colours of a room, and what they make happen to the page: reduced motion, visibility, a user's activation, a lost context and the errors the window hears.
-import { afterEach, beforeEach } from 'vitest';
+// What the browser tests share to read a drawn canvas: its pixels, the face's features in them, the mouth's opening and the colours of a room, and what they make happen to the page: reduced motion, visibility, a user's activation, a lost context and the errors the window hears; and the hosts of the look tests with what a step shown on one told.
+import { afterEach, beforeEach, expect, vi } from 'vitest';
 import { cdp, userEvent } from 'vitest/browser';
+import type { Look, LookEnd, LookHandle, LookReport } from '../src/lookOptions.js';
+import { show } from '../src/look.js';
 import type { Rgba } from './glbBuilder.js';
 
 /** The canvas's drawing buffer as RGBA bytes; read in the task that drew it, a buffer holds nothing afterwards. */
@@ -282,6 +284,68 @@ export const isTransparent = (pixel: readonly number[]) => pixel[3] === 0;
 /** The pixel at the left edge, in the middle of the picture, which the figure never covers. */
 export function edgeOf({ pixels, width, height }: { pixels: Uint8Array; width: number; height: number }) {
 	return pixelAt(pixels, width, height, 3, Math.floor(height / 2));
+}
+
+const lookHosts: HTMLElement[] = [];
+let lookStylesheet: HTMLStyleElement | undefined;
+
+/** Appends a host as an app gives the look step one: positioned, with a `<canvas>` or a `<video>` in it 200 by 250 pixels. */
+export function appendLookHost(): HTMLElement {
+	if (lookStylesheet === undefined) {
+		lookStylesheet = document.head.appendChild(document.createElement('style'));
+		lookStylesheet.textContent = '.look-host { position: relative; } .look-host > :is(canvas, video) { display: block; width: 200px; height: 250px; }';
+	}
+	const host = document.createElement('div');
+	host.className = 'look-host';
+	document.body.append(host);
+	lookHosts.push(host);
+	return host;
+}
+
+/** Removes every host `appendLookHost` made, and their stylesheet. */
+export function removeLookHosts(): void {
+	lookHosts.splice(0).forEach((host) => host.remove());
+	lookStylesheet?.remove();
+	lookStylesheet = undefined;
+}
+
+export const shown = (look: Look): LookReport => ({ state: 'shown', look, carriesVoice: look.kind === 'video' });
+export const ended = (look: Look, reason: LookEnd, wasShown = false): LookReport => ({ state: 'ended', look, reason, wasShown });
+
+/** A step of `show` over `looks` on a host of its own, with what it told; `onReport` hears each report as the app would. */
+export function showReported(looks: readonly Look[], onReport: (report: LookReport, host: HTMLElement, step: LookHandle) => void = () => {}) {
+	const host = appendLookHost();
+	const reports: LookReport[] = [];
+	const step: LookHandle = show(host, looks, {
+		onReport: (report) => {
+			reports.push(report);
+			onReport(report, host, step);
+		}
+	});
+	return {
+		host,
+		step,
+		reports,
+		canvas: () => host.querySelector('canvas')!,
+		video: () => host.querySelector('video')!,
+		/** The tags of the elements in the host. */
+		elements: () => [...host.children].map((child) => child.tagName),
+		/** Waits until the reports are `expected`. */
+		reported: (...expected: LookReport[]) => vi.waitFor(() => expect(reports).toEqual(expected), { timeout: 30_000 })
+	};
+}
+
+/** Resolves with the next `tag` element added to `host`, in the task that added it, so before the look that added it is shown. */
+export function elementAppears<Tag extends 'canvas' | 'video'>(host: HTMLElement, tag: Tag): Promise<HTMLElementTagNameMap[Tag]> {
+	return new Promise((resolve) => {
+		const observer = new MutationObserver((changes) => {
+			const added = changes.flatMap((change) => [...change.addedNodes]).find((node) => node.nodeName === tag.toUpperCase());
+			if (added === undefined) return;
+			observer.disconnect();
+			resolve(added as HTMLElementTagNameMap[Tag]);
+		});
+		observer.observe(host, { childList: true });
+	});
 }
 
 /** Gives the page a user activation, which the browser requires before an audio context runs. */
