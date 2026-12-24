@@ -1,0 +1,7 @@
+claim_id = "0843d1bb108c423ca1d1fb1c9b1f348f"
+agent = "Claude f80981d9-5ce8-4998-b377-311a872bb5e0"
+role = "builder"
+base = "a562e1c040b10844f26b020db24cae57dc288242"
+branch = "claude/issue-274-mood-tests-hold-in-idle-motion"
+scope = ["src/drawSpeaking.browser.test.ts", "tests/browserCanvas.ts"]
+opened_commit = "a05d0251f20f22975aa6be84c76b839fd67f3391"
