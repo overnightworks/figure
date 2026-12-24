@@ -16,6 +16,7 @@ describe('a video look in a page without a gesture', { timeout: 60_000 }, () => 
 		steps.splice(0).forEach((step) => step.dispose());
 		sessions.splice(0).forEach((session) => session.close());
 		removeLookHosts();
+		vi.restoreAllMocks();
 	});
 
 	/** A step with the figure shown and a video session ready to be ordered ahead of it. */

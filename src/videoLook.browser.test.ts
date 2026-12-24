@@ -32,6 +32,7 @@ describe('a video look through show', { timeout: 60_000 }, () => {
 		vi.useRealTimers();
 		restorePageVisibility();
 		removeLookHosts();
+		vi.restoreAllMocks();
 	});
 
 	function openSession(path?: string): VideoSession {
