@@ -235,7 +235,7 @@ export function useFakeFrameClock(receive: (clock: FrameClock) => void): void {
 	afterEach(() => clock?.restore());
 }
 
-/** The milliseconds one step of a stepped clock lasts: a frame at 60 Hz. */
+/** The milliseconds one step of a stepped clock lasts by default: a frame at 60 Hz. */
 export const steppedFrameMilliseconds = 1000 / 60;
 
 /**
