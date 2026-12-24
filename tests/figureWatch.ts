@@ -61,8 +61,8 @@ export interface FigureWatch {
 	featuresOfNextFrame(canvas: HTMLCanvasElement): Promise<Record<FaceFeature, Spot[]>>;
 	/** Takes the frames over from the page's clock, so every machine sees the same pictures, and `featuresNow` and `featuresOfNextFrame` wait for frames that no longer come; a test that calls the figure before its first step takes over first, or the page's real frame that the takeover waits for eases the call by the runner's frame time. Taking over again does nothing. */
 	takeOverFrames(): Promise<void>;
-	/** The face features of the picture the figures draw in one more step of 60 Hz; the first call takes the frames over. A canvas that has drawn nothing reads as no features. */
-	featuresOfNextStep(canvas: HTMLCanvasElement): Promise<Record<FaceFeature, Spot[]>>;
+	/** The face features of the picture the figures draw in one more step of `milliseconds`, otherwise of 60 Hz; the first call takes the frames over. A canvas that has drawn nothing reads as no features. */
+	featuresOfNextStep(canvas: HTMLCanvasElement, milliseconds?: number): Promise<Record<FaceFeature, Spot[]>>;
 	/** The frames the figures have asked for on the stepped clock and not yet had run: none while a figure's loop has not started, which the page's rendering update starts, and no step draws before it has. */
 	framesPending(): number;
 	/** The seconds the frames handed to the figures add up to since the first: the figures' own time, which on a slow runner falls behind the page's. */
@@ -182,7 +182,7 @@ export function startFigureWatch(slowFrames = false): FigureWatch {
 			return featuresOfPicture(await this.pictureOfNextFrame(canvas));
 		},
 		takeOverFrames: async () => void (await steppedFrames()),
-		featuresOfNextStep: async (canvas) => featuresOfStep(await steppedFrames(), canvas),
+		featuresOfNextStep: async (canvas, milliseconds) => featuresOfStep(await steppedFrames(), canvas, milliseconds),
 		framesPending: () => steppedClock?.pending ?? 0,
 		figureSeconds: () => frameClock.seconds(),
 		end() {
