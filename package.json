@@ -68,7 +68,7 @@
     "overnightworks-video-browser": "https://github.com/overnightworks/video/releases/download/v0.5.0/overnightworks-video-browser-0.5.0.tgz",
     "playwright": "^1.66.0",
     "typescript": "^7.0.2",
-    "vite": "^8.4.3",
+    "vite": "^8.4.4",
     "vitest": "~5.1.2"
   }
 }
