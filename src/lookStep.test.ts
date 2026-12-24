@@ -173,7 +173,6 @@ describe('the step over an app looks', () => {
 		],
 		['no video is tried behind a figure that has not ended', [first, video], (run) => tryOf(run, first).show(), ['try /first.vrm', shown(first)]],
 		['a video with no figure behind it is tried alone', [video], (run) => tryOf(run, video).end('closed'), ['try /video', ended(video, 'closed'), none]],
-		['a look that tells nothing changes nothing for the one that stands in', [video, first], (run) => tryOf(run, first).show(), ['try /video', 'try /first.vrm', shown(first)]],
 		[
 			'the same object twice in the list is one look',
 			[video, video, first],

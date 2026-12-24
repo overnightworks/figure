@@ -1,6 +1,6 @@
 // The files of this browser instance are never clicked in, so the browser refuses an unmuted video here as it does in a page a person has not touched.
 import { afterEach, describe, expect, it, vi } from 'vitest';
-import { ended, removeLookHosts, showReported, shown } from '../tests/browserCanvas.js';
+import { elementAppears, ended, removeLookHosts, showReported, shown } from '../tests/browserCanvas.js';
 import { buildConformantVrm } from '../tests/figureFixtures.js';
 import { scriptFetch } from '../tests/lookNetwork.js';
 import { videoSession, type VideoSession } from '../tests/videoRoute.js';
@@ -55,8 +55,9 @@ describe('a video look in a page without a gesture', { timeout: 60_000 }, () => 
 	it('never shows a video unmuted while it loads, and keeps the figure', async () => {
 		const look = await figureShown();
 		look.step.mute(true);
+		const appeared = elementAppears(look.host, 'video');
 		look.step.order([look.video, figure]);
-		await vi.waitFor(() => expect(look.host.querySelector('video')).not.toBeNull(), { interval: 1 });
+		await appeared;
 
 		look.step.mute(false);
 
