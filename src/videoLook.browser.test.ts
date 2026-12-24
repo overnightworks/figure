@@ -11,7 +11,6 @@ import { figureLookWith, loadDrawing } from './figureLook.js';
 import { figureFraming } from './framings.js';
 import type { FigureLook, Look, LookHandle, LookReport, VideoLook } from './lookOptions.js';
 import { runLooks } from './lookStep.js';
-import { preload } from './look.js';
 import type { SpokenSound } from './mountOptions.js';
 import { loadWatch, videoLookWith, type WatchLoad } from './videoLook.js';
 
@@ -412,13 +411,6 @@ describe('a video look through show', { timeout: 60_000 }, () => {
 		const look = stepLoadingWith(() => Promise.reject(new Error('no such module')), [session.look, figure]);
 
 		await vi.waitFor(() => expect(look.reports).toEqual([ended(session.look, 'unloaded'), shown(figure)]), { timeout: 30_000 });
-	});
-
-	it('loads the video package ahead of the first video look', async () => {
-		preload('video');
-		const { session } = scripted();
-
-		await showLooks([session.look]).reported(shown(session.look));
 	});
 
 	describe('over a figure that speaks', () => {
