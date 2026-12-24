@@ -1,0 +1,7 @@
+claim_id = "7c818e10cdf146099056d54660609b8a"
+agent = "Claude f80981d9-5ce8-4998-b377-311a872bb5e0"
+role = "builder"
+base = "a562e1c040b10844f26b020db24cae57dc288242"
+branch = "claude/issue-273-release-the-video-look"
+scope = ["README.md", "package.json"]
+opened_commit = "1972884c5fc7521ef1493c62833035093a13f35b"
