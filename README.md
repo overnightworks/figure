@@ -21,7 +21,7 @@ The look step runs the check itself before three parses a byte. An app that want
 
 ## Show an agent's look
 
-An app that shows an agent hands `show` a host element that holds nothing else and the agent's looks in the agent's order, each resolved to a path the app itself serves. It shows its own symbol while no look is shown:
+An app hands `show` a host element that holds nothing else and the agent's looks in the agent's order, each resolved to a path the app itself serves. It shows its own symbol while no look is shown:
 
 ```ts
 import { preload, show, type Look, type LookHandle } from 'overnightworks-figure/look';
@@ -41,7 +41,7 @@ export function showAgent(host: HTMLElement, looks: readonly Look[], showSymbol:
 
 `show` returns at once and never throws. The app reports facts through the returned `LookHandle` (`think`, `listen`, `speak`, `gesture`, `frame`, `mute`, `order`, `dispose`): the step keeps the last `think`, `listen`, `speak`, `frame` and `mute`, a look that shows starts in them, and a `gesture` reaches only a look that is shown. The first framing is a `frame` call right after `show`.
 
-A look is `{ kind: 'figure', path }` or `{ kind: 'video', path, iceServers }`, a video's `path` being the app's route (video's `docs/wire.md`). The object is the look, and an equal new one loads anew: make one only for a new session or to retry an ended look. `order(looks)` replaces the list; `mute(true)` silences a video. `dispose` sends no report: the app shows its symbol itself.
+A look is `{ kind: 'figure', path }` or `{ kind: 'video', path, iceServers }`, a video's `path` being the app's route (video's [`docs/wire.md`](https://github.com/overnightworks/video/blob/main/docs/wire.md)). The object is the look, and an equal new one loads anew: make one only for a new session or to retry an ended look. `order(looks)` replaces the list; `mute(true)` silences a video. With nothing shown, the first figure behind a loading video look may show meanwhile, with its own `shown`. `dispose` sends no report: the app shows its symbol itself.
 
 | Report | Means | The app |
 |---|---|---|
@@ -60,11 +60,11 @@ A look is `{ kind: 'figure', path }` or `{ kind: 'video', path, iceServers }`, a
 
 A report holds the app's look object, whose `iceServers` may hold a relay's credential: log `look.kind`, never a report.
 
-`speak({ voice, sounds })` takes the agent's voice as an audio node and the sounds the speech service timed, which the lips follow. Each method's behaviour is the doc comment of `FigureHandle` in `src/mountOptions.ts` and ships in the types. The names `gesture` and `frame` take are the keys of `figureGesture` and `figureFraming` (from the package root), the moods those of `FigureMood` (from `overnightworks-figure/look`).
+`speak({ voice, sounds })` takes the agent's voice as an audio node and the sounds the speech service timed, which the lips follow. `FigureHandle`'s doc comments (`src/mountOptions.ts`) give each method's behaviour and ship in the types. The names `gesture` and `frame` take are the keys of `figureGesture` and `figureFraming` (from the package root), the moods those of `FigureMood` (from `overnightworks-figure/look`).
 
 **The app owns** the positioned host, the size of `host > canvas` and `host > video`, the paths, its symbol and `dispose`. **The package** adds one element to the host per look and removes it when the look ends, and writes no class or lasting style. Size the canvas by a stylesheet rule your page's policy allows: a canvas with no CSS size grows with every frame on a screen with more than one device pixel per CSS pixel.
 
-The page may run under a strict script policy (no inline script, no `eval`, no network beyond its own origin); `img-src` then needs `blob:`. The script policy the package is tested under allows no stylesheet file and no `<style>`; under it the canvas's rule goes into a constructed sheet in `document.adoptedStyleSheets`. The exact tested policy and why it holds are in [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md).
+The page may run under a strict script policy (no inline script, no `eval`, no network beyond its own origin); `img-src` then needs `blob:`. The tested script policy allows no stylesheet file and no `<style>`; under it the canvas's rule goes into a constructed sheet in `document.adoptedStyleSheets`. The exact policy and why it holds are in [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md).
 
 ## Install
 
@@ -78,7 +78,7 @@ pnpm records the tarball's `sha512-` integrity in `pnpm-lock.yaml`, and npm take
 
 Only the code that draws a figure imports the package's dependencies, `three` and the `@pixiv` packages: a consumer that only checks (the package root, `overnightworks-figure/codes`, `overnightworks-figure/profile` or the command) loads nothing of three.
 
-With video looks the app also pins `overnightworks-video-browser`'s release tarball, in figure's `peerDependencies` range.
+With video looks the app also pins `overnightworks-video-browser`'s [release tarball](https://github.com/overnightworks/video/releases), in figure's `peerDependencies` range.
 
 `overnightworks-figure/vocabulary.json` is `{"version": 1, "gestures": [...], "framings": [...], "moods": [...]}`, for a consumer that does not run TypeScript. `version` rises only on a breaking change and a new key is additive, so read the keys you know.
 
