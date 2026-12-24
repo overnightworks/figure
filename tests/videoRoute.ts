@@ -1,54 +1,26 @@
-// The app's route to an agent's video session as the browser tests script it: a real peer in the page answers the offer `watch` POSTs and
-// sends a moving picture and a tone, so nothing of `watch` is imitated.
+// The app's route to an agent's video session as the browser tests script it: a real peer in the page answers the offer `watch` POSTs, so
+// nothing of `watch` is imitated.
 import { expect, vi } from 'vitest';
 import type { Look, LookEnd, LookHandle, LookReport, VideoLook } from '../src/lookOptions.js';
 import { show } from '../src/look.js';
 import { appendLookHost } from './browserCanvas.js';
 import type { Route } from './lookNetwork.js';
+import { answeringPeer } from './videoPeer.js';
 
 export interface VideoSession {
 	/** The look an app resolves for this session. */
 	readonly look: VideoLook;
 	/** The route's answer at `look.path`, for `scriptFetch`: a POST makes a viewer, a DELETE deletes one. */
 	readonly route: Route;
-	/** How many viewers were asked for, and how many were deleted. */
-	viewers(): number;
+	/** How many viewers were deleted. */
 	deleted(): number;
-	/** Closes every viewer's peer, as the service does when the session is over. */
+	/** Closes every viewer, as the service does when the session is over; a test ends its sessions with it too. */
 	close(): void;
-	/** Closes the viewers and stops the picture and the tone. */
-	end(): void;
-}
-
-function sendingTracks() {
-	const canvas = document.createElement('canvas');
-	canvas.width = canvas.height = 128;
-	const pen = canvas.getContext('2d')!;
-	let hue = 0;
-	const painting = setInterval(() => {
-		pen.fillStyle = `hsl(${(hue += 7) % 360} 90% 50%)`;
-		pen.fillRect(0, 0, canvas.width, canvas.height);
-	}, 40);
-	const context = new AudioContext();
-	const tone = context.createOscillator();
-	const sound = context.createMediaStreamDestination();
-	tone.connect(sound);
-	tone.start();
-	return {
-		of: { audio: sound.stream.getAudioTracks()[0]!, video: canvas.captureStream(25).getVideoTracks()[0]! },
-		stop: () => {
-			clearInterval(painting);
-			void context.close();
-		}
-	};
 }
 
 export function videoSession(path = '/looks/video'): VideoSession {
-	const peers: RTCPeerConnection[] = [];
-	let tracks: ReturnType<typeof sendingTracks> | undefined;
-	let viewers = 0;
+	const viewers: Awaited<ReturnType<typeof answeringPeer>>[] = [];
 	let deleted = 0;
-	const close = () => peers.splice(0).forEach((peer) => peer.close());
 	return {
 		look: { kind: 'video', path, iceServers: [] },
 		async route(request) {
@@ -56,27 +28,12 @@ export function videoSession(path = '/looks/video'): VideoSession {
 				deleted += 1;
 				return new Response(null, { status: 204 });
 			}
-			viewers += 1;
-			tracks ??= sendingTracks();
-			const peer = new RTCPeerConnection();
-			peers.push(peer);
-			await peer.setRemoteDescription({ type: 'offer', sdp: request.body as string });
-			for (const transceiver of peer.getTransceivers()) {
-				transceiver.direction = 'sendonly';
-				await transceiver.sender.replaceTrack(tracks.of[transceiver.receiver.track.kind as 'audio' | 'video']);
-			}
-			const gathered = new Promise<void>((resolve) => (peer.onicecandidate = ({ candidate }) => candidate ?? resolve()));
-			await peer.setLocalDescription(await peer.createAnswer());
-			await gathered;
-			return new Response(peer.localDescription!.sdp, { status: 201, headers: { Location: path } });
+			const viewer = await answeringPeer(request.body as string);
+			viewers.push(viewer);
+			return new Response(viewer.sdp, { status: 201, headers: { Location: path } });
 		},
-		viewers: () => viewers,
 		deleted: () => deleted,
-		close,
-		end() {
-			close();
-			tracks?.stop();
-		}
+		close: () => viewers.splice(0).forEach((viewer) => viewer.close())
 	};
 }
 

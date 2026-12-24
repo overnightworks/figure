@@ -29,7 +29,7 @@ describe('a video look through show', { timeout: 60_000 }, () => {
 
 	afterEach(() => {
 		steps.splice(0).forEach((step) => step.dispose());
-		sessions.splice(0).forEach((session) => session.end());
+		sessions.splice(0).forEach((session) => session.close());
 		vi.useRealTimers();
 		restorePageVisibility();
 		removeLookHosts();

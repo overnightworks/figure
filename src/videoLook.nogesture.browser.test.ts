@@ -14,7 +14,7 @@ describe('a video look in a page without a gesture', { timeout: 60_000 }, () => 
 
 	afterEach(() => {
 		steps.splice(0).forEach((step) => step.dispose());
-		sessions.splice(0).forEach((session) => session.end());
+		sessions.splice(0).forEach((session) => session.close());
 		removeLookHosts();
 	});
 
