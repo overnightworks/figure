@@ -13,7 +13,7 @@ import type { FigureLook, Look, LookHandle, LookReport } from './lookOptions.js'
 import { runLooks } from './lookStep.js';
 import { preload } from './look.js';
 import type { SpokenSound } from './mountOptions.js';
-import { videoLookWith, type WatchLoad } from './videoLook.js';
+import { loadWatch, videoLookWith, type WatchLoad } from './videoLook.js';
 
 const figure: FigureLook = { kind: 'figure', path: '/looks/figure.vrm' };
 const sounds: readonly SpokenSound[] = ['a', 'm'].map((ipa, index) => ({ ipa, start: index * 100, end: (index + 1) * 100 }));
@@ -374,7 +374,7 @@ describe('a video look through show', { timeout: 60_000 }, () => {
 		const loaded = new Promise<void>((resolve) => (finishLoad = resolve));
 		const look = stepLoadingWith(async () => {
 			await loaded;
-			return import('overnightworks-video-browser');
+			return loadWatch();
 		}, [session.look]);
 		await nextFrame();
 
