@@ -9,7 +9,7 @@ import { audible, ended, heldRoute, showReported, shown, soundEnabled, videoSess
 import { figureMood, mouthShape } from './expressions.js';
 import { figureLookWith, loadDrawing } from './figureLook.js';
 import { figureFraming } from './framings.js';
-import type { FigureLook, Look, LookHandle, LookReport } from './lookOptions.js';
+import type { FigureLook, Look, LookHandle, LookReport, VideoLook } from './lookOptions.js';
 import { runLooks } from './lookStep.js';
 import { preload } from './look.js';
 import type { SpokenSound } from './mountOptions.js';
@@ -385,6 +385,24 @@ describe('a video look through show', { timeout: 60_000 }, () => {
 		expect(network.requested(session.look.path)).toBe(false);
 		expect(look.host.childElementCount).toBe(0);
 		expect(look.reports).toEqual([]);
+	});
+
+	it('hands watch the host, the path and the servers of the look, a credential included', async () => {
+		const { session } = scripted();
+		const relay = { urls: 'turn:127.0.0.1:3478', username: 'made-up-user', credential: 'made-up-credential' };
+		const relayed: VideoLook = { ...session.look, iceServers: [relay] };
+		const handed: Parameters<Awaited<ReturnType<WatchLoad>>['watch']>[] = [];
+		const look = stepLoadingWith(async () => {
+			const { watch } = await loadWatch();
+			return {
+				watch: (...call) => {
+					handed.push(call);
+					return watch(...call);
+				}
+			};
+		}, [relayed]);
+
+		await vi.waitFor(() => expect(handed).toEqual([[look.host, relayed.path, [relay], expect.any(Function)]]));
 	});
 
 	it('ends as unloaded when the video package does not come, and the figure behind it stands in', async () => {
