@@ -541,7 +541,7 @@ describe('the step over an app looks', () => {
 			// The scripted looks and the trail hold the looks of their own, so this step is tried by a start that keeps none.
 			const looks = [videoAt('/held-video'), lookAt('/held.vrm')];
 			const element = {} as Element;
-			const spoken = { mood: 'happy' } as const;
+			const said = { ...sentence };
 			const step = runLooks(
 				silentAttempt,
 				{} as HTMLElement,
@@ -549,16 +549,16 @@ describe('the step over an app looks', () => {
 				() => {}
 			);
 			step.listen(element);
-			step.speak({ ...spoken });
+			step.speak(said);
 			await Promise.resolve();
 			step.dispose();
-			return { step, held: [...looks, element].map((value) => new WeakRef<object>(value)) };
+			return { step, held: [...looks, element, said].map((value) => new WeakRef<object>(value)) };
 		};
 		const { step, held } = await disposedRun();
 		await new Promise((resolve) => setTimeout(resolve));
 		collect();
 
-		expect(held.map((reference) => reference.deref())).toEqual([undefined, undefined, undefined]);
+		expect(held.map((reference) => reference.deref())).toEqual([undefined, undefined, undefined, undefined]);
 		step.dispose();
 	});
 
