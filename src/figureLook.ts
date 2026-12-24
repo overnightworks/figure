@@ -69,6 +69,17 @@ function handOver(figure: FigureHandle, facts: LookFacts, room: Uint8Array | und
 	figure.think(facts.thinking);
 }
 
+/** The verbs a figure look hands to its figure. The step calls them only once the look told `shown`, when the figure is there. A figure has no voice to mute. */
+function figureVerbs(figure: () => FigureHandle): Pick<LookAttempt, 'think' | 'listen' | 'speak' | 'gesture' | 'mute'> {
+	return {
+		think: (working) => figure().think(working),
+		listen: (speaker) => figure().listen(speaker),
+		speak: (sentence) => figure().speak(sentence),
+		gesture: (name) => figure().gesture(name),
+		mute: () => {}
+	};
+}
+
 /**
  * The try of a figure look, with `load` as the load of the drawing code, the seam through which a test controls when it ends: fetches the
  * look's files, loads the code and mounts the figure into a canvas of its own in the host.
@@ -122,16 +133,6 @@ export function figureLookWith(load: DrawingLoad): LookStart<FigureLook> {
 		};
 		draw().catch(() => end('unloaded'));
 
-		// The verbs come only once the look told `shown`, when the figure is there.
-		return {
-			carriesVoice: false,
-			stop: release,
-			think: (working) => figure!.think(working),
-			listen: (speaker) => figure!.listen(speaker),
-			speak: (sentence) => figure!.speak(sentence),
-			gesture: (name) => figure!.gesture(name),
-			frame: (name) => frame!(name),
-			mute: () => {}
-		};
+		return { ...figureVerbs(() => figure!), carriesVoice: false, stop: release, frame: (name) => frame!(name) };
 	};
 }

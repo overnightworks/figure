@@ -32,6 +32,9 @@ interface Tried {
 
 /** What the step holds while it runs. */
 interface StepState {
+	readonly start: LookStart;
+	readonly host: HTMLElement;
+	readonly report: (report: LookReport) => void;
 	readonly facts: { -readonly [Fact in keyof LookFacts]: LookFacts[Fact] };
 	/** The app's last order. */
 	order: readonly Look[];
@@ -90,9 +93,56 @@ function dueLooks({ order, ended, shown }: StepState): readonly Look[] {
 	return standIn === undefined ? [first] : [first, standIn];
 }
 
+/** Starts the try of `look`, whose two ends move the step on. */
+function tryLook(step: StepState, look: Look): Tried {
+	const leaveTries = () => {
+		step.tries = step.tries.filter((other) => other !== tried);
+	};
+	const tried: Tried = {
+		look,
+		attempt: step.start(step.host, look, step.facts, {
+			shown() {
+				leaveTries();
+				step.shown?.attempt.stop();
+				step.shown = tried;
+				step.report({ state: 'shown', look, carriesVoice: tried.attempt.carriesVoice });
+				followOrder(step);
+			},
+			ended(reason) {
+				leaveTries();
+				step.ended.add(look);
+				const wasShown = step.shown === tried;
+				if (wasShown) step.shown = undefined;
+				step.report({ state: 'ended', look, reason, wasShown });
+				followOrder(step);
+			}
+		})
+	};
+	return tried;
+}
+
+/** Brings the tries and the shown look to the order: it changes nothing where they already follow it, so any report may call for a new order. */
+function followOrder(step: StepState): void {
+	if (step.over) return;
+	const due = dueLooks(step);
+	for (const { look, attempt } of step.tries) if (!due.includes(look)) attempt.stop();
+	step.tries = due.map((look) => step.tries.find((tried) => tried.look === look) ?? tryLook(step, look));
+	if (due.length > 0) step.resting = false;
+	else if (step.shown === undefined || !step.order.includes(step.shown.look)) {
+		step.shown?.attempt.stop();
+		step.shown = undefined;
+		if (step.resting) return;
+		step.resting = true;
+		step.report({ state: 'none' });
+	}
+}
+
 /** The step over `looks`: tries with `start` the looks its order makes due, keeps the facts the app reported and tells `report` which look is shown. `report` does not throw. */
 export function runLooks(start: LookStart, host: HTMLElement, looks: readonly Look[], report: (report: LookReport) => void): LookHandle {
 	const step: StepState = {
+		start,
+		host,
+		report,
 		facts: { thinking: false, speaker: null, sentence: null, framing: undefined, muted: false },
 		order: [],
 		ended: new WeakSet(),
@@ -101,52 +151,11 @@ export function runLooks(start: LookStart, host: HTMLElement, looks: readonly Lo
 		resting: false,
 		over: false
 	};
-	const tryLook = (look: Look): Tried => {
-		const leaveTries = () => {
-			step.tries = step.tries.filter((other) => other !== tried);
-		};
-		const tried: Tried = {
-			look,
-			attempt: start(host, look, step.facts, {
-				shown() {
-					leaveTries();
-					step.shown?.attempt.stop();
-					step.shown = tried;
-					report({ state: 'shown', look, carriesVoice: tried.attempt.carriesVoice });
-					followOrder();
-				},
-				ended(reason) {
-					leaveTries();
-					step.ended.add(look);
-					const wasShown = step.shown === tried;
-					if (wasShown) step.shown = undefined;
-					report({ state: 'ended', look, reason, wasShown });
-					followOrder();
-				}
-			})
-		};
-		return tried;
-	};
-	/** Brings the tries and the shown look to the order: it changes nothing where they already follow it, so any report may call for a new order. */
-	const followOrder = () => {
-		if (step.over) return;
-		const due = dueLooks(step);
-		for (const { look, attempt } of step.tries) if (!due.includes(look)) attempt.stop();
-		step.tries = due.map((look) => step.tries.find((tried) => tried.look === look) ?? tryLook(look));
-		if (due.length > 0) step.resting = false;
-		else if (step.shown === undefined || !step.order.includes(step.shown.look)) {
-			step.shown?.attempt.stop();
-			step.shown = undefined;
-			if (step.resting) return;
-			step.resting = true;
-			report({ state: 'none' });
-		}
-	};
 	const order = (next: readonly Look[]) => {
 		if (step.over) return;
 		step.order = [...next];
 		// Deferred, so that nothing is reported inside the app's call and only the last order of a task is followed.
-		queueMicrotask(followOrder);
+		queueMicrotask(() => followOrder(step));
 	};
 	order(looks);
 
