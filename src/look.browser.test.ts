@@ -1,12 +1,12 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { cdp } from 'vitest/browser';
 import {
-	activatePage,
 	appendLookHost,
 	centreOf,
 	collectWindowErrors,
 	edgeOf,
 	elementAppears,
+	ended,
 	eyeSpan,
 	faceDifference,
 	green,
@@ -14,12 +14,13 @@ import {
 	isRaised,
 	isTransparent,
 	loseContext,
-	mouthRows,
 	nextFrame,
 	readPixels,
 	removeLookHosts,
 	removeSpeakers,
 	sameFramingPixels,
+	showReported,
+	shown,
 	speakerAt,
 	spotsOf
 } from '../tests/browserCanvas.js';
@@ -27,17 +28,15 @@ import { buildArmUpClip } from '../tests/clipFixtures.js';
 import { buildConformantVrm } from '../tests/figureFixtures.js';
 import { chinPoseShare, drawNear, eyeSpanMountedIn, eyeSpansUntil, featuresAfter, loopStarted, raisedWithin, startFigureWatch, type FigureWatch } from '../tests/figureWatch.js';
 import { heldAnswer, scriptFetch, type Answer } from '../tests/lookNetwork.js';
-import { openedRows, swayRows } from '../tests/mouthReader.js';
+import { insideA, mouthFollows, timedVoices } from '../tests/mouthReader.js';
 import { buildColouredRoomGlb } from '../tests/roomBuilder.js';
-import { syntheticSequence, type SyntheticSequence } from '../tests/syntheticVoice.js';
-import { figureMood, mouthShape } from './expressions.js';
+import { figureMood } from './expressions.js';
 import { figureLookWith, loadDrawing, type DrawingLoad } from './figureLook.js';
 import { figureFraming } from './framings.js';
 import { figureGesture } from './gestures.js';
 import type { FigureLook, LookHandle, LookReport } from './lookOptions.js';
 import { runLooks, type LookStart } from './lookStep.js';
 import { show } from './look.js';
-import type { SpokenSound } from './mountOptions.js';
 
 const figurePath = '/looks/figure.vrm';
 const secondPath = '/looks/second.vrm';
@@ -52,15 +51,11 @@ const turnedPixels = 10;
 const shownFaceDifference = 100;
 const farRight = 5000;
 const level = 100;
-const sounds: readonly SpokenSound[] = ['a', 'm'].map((ipa, index) => ({ ipa, start: index * 100, end: (index + 1) * 100 }));
-const insideA = 50;
-const insideM = 150;
 
 describe('a figure look through show', { timeout: 60_000 }, () => {
 	let watch: FigureWatch;
 	const steps: LookHandle[] = [];
-	const contexts: AudioContext[] = [];
-	const voices: SyntheticSequence[] = [];
+	const voices = timedVoices();
 
 	beforeEach(() => {
 		watch = startFigureWatch();
@@ -70,40 +65,22 @@ describe('a figure look through show', { timeout: 60_000 }, () => {
 		steps.splice(0).forEach((step) => step.dispose());
 		vi.useRealTimers();
 		watch.end();
-		voices.splice(0).forEach((voice) => voice.stop());
 		removeSpeakers();
 		removeLookHosts();
-		await Promise.all(contexts.splice(0).map((context) => (context.state === 'closed' ? undefined : context.close())));
+		await voices.end();
 		await cdp().send('Emulation.setEmulatedMedia', { features: [] });
 	});
 
-	/**
-	 * A step over `looks` on a host of its own. `reports` are what it told, in order; the watch reads the canvas of each shown look from its
-	 * first picture on, and `onReport` hears each report as the app would.
-	 */
+	/** A step over `looks` on a host of its own; the watch reads the canvas of each shown look from its first picture on. */
 	function showLooks(looks: readonly FigureLook[], onReport: (report: LookReport, host: HTMLElement) => void = () => {}) {
-		const host = appendLookHost();
-		const reports: LookReport[] = [];
-		const step = show(host, looks, {
-			onReport: (report) => {
-				reports.push(report);
-				if (report.state === 'shown') watch.watchCanvas(host.querySelector('canvas')!);
-				onReport(report, host);
-			}
+		const look = showReported(looks, (report, host) => {
+			if (report.state === 'shown') watch.watchCanvas(host.querySelector('canvas')!);
+			onReport(report, host);
 		});
-		steps.push(step);
-		return {
-			host,
-			step,
-			reports,
-			canvas: () => host.querySelector('canvas')!,
-			/** Waits until the reports are `expected`. */
-			reported: (...expected: LookReport[]) => vi.waitFor(() => expect(reports).toEqual(expected), { timeout: 30_000 })
-		};
+		steps.push(look.step);
+		return look;
 	}
 
-	const shown = (look: FigureLook): LookReport => ({ state: 'shown', look, carriesVoice: false });
-	const ended = (look: FigureLook, reason: Extract<LookReport, { state: 'ended' }>['reason'], wasShown = false): LookReport => ({ state: 'ended', look, reason, wasShown });
 	const none: LookReport = { state: 'none' };
 
 	it('draws the look into one canvas of its own in the host, with no class or style, and reports it shown', async () => {
@@ -153,20 +130,9 @@ describe('a figure look through show', { timeout: 60_000 }, () => {
 		expect(toShoulders.some((span) => span > upperBody + sameFramingPixels && span < shoulders - sameFramingPixels)).toBe(true);
 	});
 
-	/** A running audio context of the page, and a voice on it whose sounds are timed. */
-	async function speakingVoice(): Promise<SyntheticSequence> {
-		await activatePage();
-		const context = new AudioContext();
-		contexts.push(context);
-		await context.resume();
-		const voice = syntheticSequence(context, mouthShape.aa, sounds);
-		voices.push(voice);
-		return voice;
-	}
-
 	it('gives a figure the facts said while it loaded: it speaks with the mood and the timed sounds, then thinks and then listens', async () => {
 		scriptFetch({ [figurePath]: buildConformantVrm() });
-		const voice = await speakingVoice();
+		const voice = await voices.start();
 		drawNear(chinPoseShare);
 		const look = showLooks([figureLookOf]);
 		look.step.think(true);
@@ -175,13 +141,8 @@ describe('a figure look through show', { timeout: 60_000 }, () => {
 		await look.reported(shown(figureLookOf));
 		const canvas = look.canvas();
 		const features = () => watch.featuresNow(canvas);
-		const rowsAt = async (seconds: number) => {
-			voice.seek(seconds);
-			await features();
-			return mouthRows(await features());
-		};
 
-		await vi.waitFor(async () => expect((await rowsAt(insideA)) - (await rowsAt(insideM))).toBeGreaterThanOrEqual(openedRows - swayRows), { timeout: 30_000 });
+		await mouthFollows(watch, canvas, voice);
 		voice.seek(insideA);
 		const moody = await features();
 		look.step.speak({ voice: voice.output, sounds: voice.sounds });

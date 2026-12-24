@@ -1,6 +1,8 @@
-// What the browser tests share to read a drawn canvas: its pixels, the face's features in them, the mouth's opening and the colours of a room, and what they make happen to the page: reduced motion, visibility, a user's activation, a lost context and the errors the window hears.
-import { afterEach, beforeEach } from 'vitest';
+// What the browser tests share to read a drawn canvas: its pixels, the face's features in them, the mouth's opening and the colours of a room, and what they make happen to the page: reduced motion, visibility, a user's activation, a lost context and the errors the window hears; and the hosts of the look tests with what a step shown on one told.
+import { afterEach, beforeEach, expect, vi } from 'vitest';
 import { cdp, userEvent } from 'vitest/browser';
+import type { Look, LookEnd, LookHandle, LookReport } from '../src/lookOptions.js';
+import { show } from '../src/look.js';
 import type { Rgba } from './glbBuilder.js';
 
 /** The canvas's drawing buffer as RGBA bytes; read in the task that drew it, a buffer holds nothing afterwards. */
@@ -305,6 +307,32 @@ export function removeLookHosts(): void {
 	lookHosts.splice(0).forEach((host) => host.remove());
 	lookStylesheet?.remove();
 	lookStylesheet = undefined;
+}
+
+export const shown = (look: Look): LookReport => ({ state: 'shown', look, carriesVoice: look.kind === 'video' });
+export const ended = (look: Look, reason: LookEnd, wasShown = false): LookReport => ({ state: 'ended', look, reason, wasShown });
+
+/** A step of `show` over `looks` on a host of its own, with what it told; `onReport` hears each report as the app would. */
+export function showReported(looks: readonly Look[], onReport: (report: LookReport, host: HTMLElement, step: LookHandle) => void = () => {}) {
+	const host = appendLookHost();
+	const reports: LookReport[] = [];
+	const step: LookHandle = show(host, looks, {
+		onReport: (report) => {
+			reports.push(report);
+			onReport(report, host, step);
+		}
+	});
+	return {
+		host,
+		step,
+		reports,
+		canvas: () => host.querySelector('canvas')!,
+		video: () => host.querySelector('video')!,
+		/** The tags of the elements in the host. */
+		elements: () => [...host.children].map((child) => child.tagName),
+		/** Waits until the reports are `expected`. */
+		reported: (...expected: LookReport[]) => vi.waitFor(() => expect(reports).toEqual(expected), { timeout: 30_000 })
+	};
 }
 
 /** Resolves with the next `tag` element added to `host`, in the task that added it, so before the look that added it is shown. */

@@ -1,9 +1,6 @@
 // The app's route to an agent's video session as the browser tests script it: a real peer in the page answers the offer `watch` POSTs, so
 // nothing of `watch` is imitated.
-import { expect, vi } from 'vitest';
-import type { Look, LookEnd, LookHandle, LookReport, VideoLook } from '../src/lookOptions.js';
-import { show } from '../src/look.js';
-import { appendLookHost } from './browserCanvas.js';
+import type { VideoLook } from '../src/lookOptions.js';
 import type { Route } from './lookNetwork.js';
 import { answeringPeer } from './videoPeer.js';
 
@@ -58,29 +55,4 @@ export function audible(video: HTMLVideoElement): boolean {
 /** Whether `watch` has let the video's sound out, which it does once its report of the first picture has returned. */
 export function soundEnabled(video: HTMLVideoElement): boolean {
 	return (video.srcObject as MediaStream).getAudioTracks().some((track) => track.enabled);
-}
-
-export const shown = (look: Look): LookReport => ({ state: 'shown', look, carriesVoice: look.kind === 'video' });
-export const ended = (look: Look, reason: LookEnd, wasShown = false): LookReport => ({ state: 'ended', look, reason, wasShown });
-
-/** A step of `show` over `looks` on a host of its own, with what it told; `onReport` hears each report as the app would. */
-export function showReported(looks: readonly Look[], onReport: (report: LookReport, host: HTMLElement, step: LookHandle) => void = () => {}) {
-	const host = appendLookHost();
-	const reports: LookReport[] = [];
-	const step: LookHandle = show(host, looks, {
-		onReport: (report) => {
-			reports.push(report);
-			onReport(report, host, step);
-		}
-	});
-	return {
-		host,
-		step,
-		reports,
-		video: () => host.querySelector('video')!,
-		/** The tags of the elements in the host. */
-		elements: () => [...host.children].map((child) => child.tagName),
-		/** Waits until the reports are `expected`. */
-		reported: (...expected: LookReport[]) => vi.waitFor(() => expect(reports).toEqual(expected), { timeout: 20_000 })
-	};
 }

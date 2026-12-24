@@ -1,7 +1,10 @@
-// What the browser tests share to read a figure's mouth: its rows and the nose's centre in the next picture, the wait for a mouth, and the mouth a figure rests in.
+// What the browser tests share to read a figure's mouth: its rows and the nose's centre in the next picture, the wait for a mouth, the mouth a figure rests in, and the timed voice a look's mouth follows.
 import { expect, vi } from 'vitest';
-import { centreOf, mouthRows } from './browserCanvas.js';
+import { mouthShape } from '../src/expressions.js';
+import type { SpokenSound } from '../src/mountOptions.js';
+import { activatePage, centreOf, mouthRows } from './browserCanvas.js';
 import type { FigureWatch } from './figureWatch.js';
+import { syntheticSequence, type SyntheticSequence } from './syntheticVoice.js';
 
 /** The rows by which an open vowel's mouth has to exceed the closed one, and by which the flat vowel's has to fall short of it, at a canvas 200 wide; the sway of the head moves a closed mouth by a row. */
 export const openedRows = 4;
@@ -82,4 +85,44 @@ export function mouthReader(watch: () => FigureWatch) {
 	}
 
 	return { stepFrames, mouthNow, pictureNow, waitForMouth, restingMouth };
+}
+
+/** A timed voice says an open `a` for its first hundred seconds and a closed `m` for the next, long enough that the running position stays in the sound a test seeks into. */
+const timedSounds: readonly SpokenSound[] = ['a', 'm'].map((ipa, index) => ({ ipa, start: index * 100, end: (index + 1) * 100 }));
+export const insideA = 50;
+const insideM = 150;
+
+/** The voices with timed sounds a test starts, each on a running audio context of its own; `end` stops them and closes the contexts. */
+export function timedVoices() {
+	const started: { context: AudioContext; voice: SyntheticSequence }[] = [];
+
+	async function start(): Promise<SyntheticSequence> {
+		await activatePage();
+		const context = new AudioContext();
+		await context.resume();
+		const voice = syntheticSequence(context, mouthShape.aa, timedSounds);
+		started.push({ context, voice });
+		return voice;
+	}
+
+	async function end(): Promise<void> {
+		await Promise.all(
+			started.splice(0).map(({ context, voice }) => {
+				voice.stop();
+				return context.close();
+			})
+		);
+	}
+
+	return { start, end };
+}
+
+/** Waits until the mouth of the figure on `canvas` follows the sounds of the timed `voice`: open in its `a`, closed in its `m`. */
+export async function mouthFollows(watch: FigureWatch, canvas: HTMLCanvasElement, voice: SyntheticSequence): Promise<void> {
+	const rowsAt = async (seconds: number) => {
+		voice.seek(seconds);
+		await watch.featuresNow(canvas);
+		return mouthRows(await watch.featuresNow(canvas));
+	};
+	await vi.waitFor(async () => expect((await rowsAt(insideA)) - (await rowsAt(insideM))).toBeGreaterThanOrEqual(openedRows - swayRows), { timeout: 30_000 });
 }

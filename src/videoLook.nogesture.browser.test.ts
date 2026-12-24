@@ -1,9 +1,9 @@
 // The files of this browser instance are never clicked in, so the browser refuses an unmuted video here as it does in a page a person has not touched.
 import { afterEach, describe, expect, it, vi } from 'vitest';
-import { removeLookHosts } from '../tests/browserCanvas.js';
+import { ended, removeLookHosts, showReported, shown } from '../tests/browserCanvas.js';
 import { buildConformantVrm } from '../tests/figureFixtures.js';
 import { scriptFetch } from '../tests/lookNetwork.js';
-import { ended, showReported, shown, videoSession, type VideoSession } from '../tests/videoRoute.js';
+import { videoSession, type VideoSession } from '../tests/videoRoute.js';
 import type { FigureLook, LookHandle } from './lookOptions.js';
 
 const figure: FigureLook = { kind: 'figure', path: '/looks/figure.vrm' };

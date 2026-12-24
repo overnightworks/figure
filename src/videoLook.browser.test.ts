@@ -1,21 +1,18 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import { activatePage, appendLookHost, elementAppears, mouthRows, nextFrame, removeLookHosts, restorePageVisibility, sameFramingPixels, setPageVisibility } from '../tests/browserCanvas.js';
+import { activatePage, appendLookHost, elementAppears, ended, nextFrame, removeLookHosts, restorePageVisibility, sameFramingPixels, setPageVisibility, showReported, shown } from '../tests/browserCanvas.js';
 import { buildConformantVrm } from '../tests/figureFixtures.js';
 import { eyeSpanMountedIn, eyeSpanNow, startFigureWatch, type FigureWatch } from '../tests/figureWatch.js';
 import { scriptFetch, type Answer, type LookNetwork, type Route } from '../tests/lookNetwork.js';
-import { openedRows, swayRows } from '../tests/mouthReader.js';
-import { syntheticSequence, type SyntheticSequence } from '../tests/syntheticVoice.js';
-import { audible, ended, heldRoute, showReported, shown, soundEnabled, videoSession, type VideoSession } from '../tests/videoRoute.js';
-import { figureMood, mouthShape } from './expressions.js';
+import { mouthFollows, timedVoices } from '../tests/mouthReader.js';
+import { audible, heldRoute, soundEnabled, videoSession, type VideoSession } from '../tests/videoRoute.js';
+import { figureMood } from './expressions.js';
 import { figureLookWith, loadDrawing } from './figureLook.js';
 import { figureFraming } from './framings.js';
 import type { FigureLook, Look, LookHandle, LookReport, VideoLook } from './lookOptions.js';
 import { runLooks } from './lookStep.js';
-import type { SpokenSound } from './mountOptions.js';
 import { loadWatch, videoLookWith, type WatchLoad } from './videoLook.js';
 
 const figure: FigureLook = { kind: 'figure', path: '/looks/figure.vrm' };
-const sounds: readonly SpokenSound[] = ['a', 'm'].map((ipa, index) => ({ ipa, start: index * 100, end: (index + 1) * 100 }));
 
 const figureFile: Route = () => new Response(buildConformantVrm().slice());
 
@@ -416,25 +413,19 @@ describe('a video look through show', { timeout: 60_000 }, () => {
 
 	describe('over a figure that speaks', () => {
 		let watch: FigureWatch;
-		const contexts: AudioContext[] = [];
-		const voices: SyntheticSequence[] = [];
+		const voices = timedVoices();
 
 		beforeEach(() => {
 			watch = startFigureWatch();
 		});
 
 		afterEach(async () => {
-			voices.splice(0).forEach((voice) => voice.stop());
 			watch.end();
-			await Promise.all(contexts.splice(0).map((context) => context.close()));
+			await voices.end();
 		});
 
 		it('hands the figure that follows a video the sentence under way, with its sounds, in the framing kept', async () => {
-			const context = new AudioContext();
-			contexts.push(context);
-			await context.resume();
-			const voice = syntheticSequence(context, mouthShape.aa, sounds);
-			voices.push(voice);
+			const voice = await voices.start();
 			const face = await eyeSpanMountedIn(watch, figureFraming.face);
 			const { session } = scripted();
 			const look = showLooks([session.look, figure], (report, host) => {
@@ -447,13 +438,8 @@ describe('a video look through show', { timeout: 60_000 }, () => {
 			session.close();
 			await vi.waitFor(() => expect(look.reports.at(-1)).toEqual(shown(figure)), { timeout: 30_000 });
 			const canvas = look.host.querySelector('canvas')!;
-			const rowsAt = async (milliseconds: number) => {
-				voice.seek(milliseconds);
-				await watch.featuresNow(canvas);
-				return mouthRows(await watch.featuresNow(canvas));
-			};
 
-			await vi.waitFor(async () => expect((await rowsAt(50)) - (await rowsAt(150))).toBeGreaterThanOrEqual(openedRows - swayRows), { timeout: 30_000 });
+			await mouthFollows(watch, canvas, voice);
 			expect(Math.abs((await eyeSpanNow(watch, canvas)) - face)).toBeLessThanOrEqual(sameFramingPixels);
 		});
 	});
