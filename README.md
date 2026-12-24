@@ -98,7 +98,7 @@ Without `--as` the file is a figure. The codes and the exit codes are the contra
 
 - A clip is a `.vrma` file: `VRMC_vrm_animation` 1.0 with the required humanoid, at least one animation and no mesh or image.
 - A room is one static GLB of meshes under nodes with unlit materials, drawn behind the figure.
-- The check does not judge a room's convention: metres, +Y up, the floor at y = 0, the figure at the origin facing +Z, and the side toward the camera open or back-face culled. Breaking it shows wrongly but corrupts nothing. The camera sees 20 m at most.
+- The check does not judge a room's convention: metres, +Y up, the floor at y = 0, the figure at the origin facing +Z, and the side toward the camera open or back-face culled. A room breaking it shows wrongly, corrupting nothing. The camera sees 20 m at most.
 
 ## Develop
 
