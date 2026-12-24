@@ -2,7 +2,7 @@
 
 The fleet's VRM 1.0 profile as a check: the framework-free TypeScript ESM package `overnightworks-figure`.
 
-The check, `figure check <file>` and `checkFigure(bytes)`, tells whether a figure file meets the profile's container, VRM and budget rules; its siblings judge a gesture clip (`--as clip`, `checkClip`) and a persona's room (`--as room`, `checkRoom`). The look step, `show` from `overnightworks-figure/look`, takes an agent's looks as paths the app serves and draws the first that works, falling back to the next; the drawn figure moves idly, thinks, listens, waves and speaks, with the agent's room behind it.
+The check, `figure check <file>` and `checkFigure(bytes)`, tells whether a figure file meets the profile's container, VRM and budget rules; its siblings judge a gesture clip (`--as clip`, `checkClip`) and a persona's room (`--as room`, `checkRoom`). The look step, `show` from `overnightworks-figure/look`, takes an agent's looks, figures or live videos, as paths the app serves, shows the first that works and falls back to the next; the drawn figure moves idly, thinks, listens, waves and speaks, with the agent's room behind it.
 Why figure exists and what it is not: [docs/VISION.md](docs/VISION.md). Its parts: [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md).
 
 ## Quick start
@@ -21,27 +21,33 @@ The look step runs the check itself before three parses a byte. An app that want
 
 ## Show an agent's look
 
-An app that shows an agent hands `show` a host element that holds nothing else and the agent's looks in the agent's order, each resolved to a path the app itself serves. It shows its own symbol until the step reports `shown`, and again after every `ended`:
+An app that shows an agent hands `show` a host element that holds nothing else and the agent's looks in the agent's order, each resolved to a path the app itself serves. It shows its own symbol while no look is shown:
 
 ```ts
-import { preload, show, type LookHandle } from 'overnightworks-figure/look';
+import { preload, show, type Look, type LookHandle } from 'overnightworks-figure/look';
 
 // When the page that will show agents starts: loads the drawing code ahead of the first figure.
 preload('figure');
 
-export function showAgent(host: HTMLElement, figurePath: string, showSymbol: (shown: boolean) => void): LookHandle {
+export function showAgent(host: HTMLElement, looks: readonly Look[], showSymbol: (shown: boolean) => void): LookHandle {
 	showSymbol(true);
-	return show(host, [{ kind: 'figure', path: figurePath }], { onReport: (report) => showSymbol(report.state !== 'shown') });
+	return show(host, looks, {
+		onReport: (report) => {
+			if (report.state !== 'ended' || report.wasShown) showSymbol(report.state !== 'shown');
+		}
+	});
 }
 ```
 
-`show` returns at once and never throws. The app reports facts through the returned `LookHandle` (`think`, `listen`, `speak`, `gesture`, `frame`, `dispose`): the step keeps the last `think`, `listen`, `speak` and `frame`, a look that shows starts in them, and a `gesture` reaches only a look that is shown. The first framing is a `frame` call right after `show`.
+`show` returns at once and never throws. The app reports facts through the returned `LookHandle` (`think`, `listen`, `speak`, `gesture`, `frame`, `mute`, `order`, `dispose`): the step keeps the last `think`, `listen`, `speak`, `frame` and `mute`, a look that shows starts in them, and a `gesture` reaches only a look that is shown. The first framing is a `frame` call right after `show`.
+
+A look is `{ kind: 'figure', path }` or `{ kind: 'video', path, iceServers }`, a video's `path` being the app's route (video's `docs/wire.md`). The object is the look, and an equal new one loads anew: make one only for a new session or to retry an ended look. `order(looks)` replaces the list; `mute(true)` silences a video. `dispose` sends no report: the app shows its symbol itself.
 
 | Report | Means | The app |
 |---|---|---|
-| `shown` | the look's first picture is on its element | hides its symbol |
-| `ended` | that look is over for good, for its `reason`, a `LookEnd` | shows its symbol; the next look is tried |
-| `none` | no look is shown and none is left | keeps its symbol |
+| `shown` | the look's first picture is on its element | hides its symbol; plays the voice itself unless `carriesVoice` |
+| `ended` | that look is over for good, for its `reason`, a `LookEnd` | with `wasShown`, shows its symbol and plays the voice; the next look is tried |
+| `none` | no look is shown and none is left | shows its symbol, plays the voice |
 
 | `reason` | Means |
 |---|---|
@@ -49,11 +55,14 @@ export function showAgent(host: HTMLElement, figurePath: string, showSymbol: (sh
 | `refused` | the check refused the file, or loading or drawing failed; `checkFigure(bytes)` names a refused file's rules |
 | `lost` | the canvas's WebGL context was lost |
 | `slow` | the figure's frames are too slow for this device (`src/frameTimeGuard.ts`) |
-| `unloaded` | the figure file or the drawing code did not come |
+| `unloaded` | the figure file or a look's code did not come |
+| `closed` | a video failed, stopped or may not sound |
+
+A report holds the app's look object, whose `iceServers` may hold a relay's credential: log `look.kind`, never a report.
 
 `speak({ voice, sounds })` takes the agent's voice as an audio node and the sounds the speech service timed, which the lips follow. Each method's behaviour is the doc comment of `FigureHandle` in `src/mountOptions.ts` and ships in the types. The names `gesture` and `frame` take are the keys of `figureGesture` and `figureFraming` (from the package root), the moods those of `FigureMood` (from `overnightworks-figure/look`).
 
-**The app owns** the host, the size of `host > canvas`, the paths, its symbol and `dispose`. **The package** adds one `<canvas>` to the host per figure look, removes it when the look ends, and writes no class or style. Size the canvas by a stylesheet rule your page's policy allows: a canvas with no CSS size grows with every frame on a screen with more than one device pixel per CSS pixel.
+**The app owns** the positioned host, the size of `host > canvas` and `host > video`, the paths, its symbol and `dispose`. **The package** adds one element to the host per look and removes it when the look ends, and writes no class or lasting style. Size the canvas by a stylesheet rule your page's policy allows: a canvas with no CSS size grows with every frame on a screen with more than one device pixel per CSS pixel.
 
 The page may run under a strict script policy (no inline script, no `eval`, no network beyond its own origin); `img-src` then needs `blob:`. The script policy the package is tested under allows no stylesheet file and no `<style>`; under it the canvas's rule goes into a constructed sheet in `document.adoptedStyleSheets`. The exact tested policy and why it holds are in [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md).
 
@@ -68,6 +77,8 @@ pnpm add https://github.com/overnightworks/figure/releases/download/v0.13.0/over
 pnpm records the tarball's `sha512-` integrity in `pnpm-lock.yaml`, and npm takes the same URL; the value to compare stands at the top of the release's notes, below it the gzip size of a bundle that only checks and of one that also shows a figure.
 
 Only the code that draws a figure imports the package's dependencies, `three` and the `@pixiv` packages: a consumer that only checks (the package root, `overnightworks-figure/codes`, `overnightworks-figure/profile` or the command) loads nothing of three.
+
+With video looks the app also pins `overnightworks-video-browser`'s release tarball, in figure's `peerDependencies` range.
 
 `overnightworks-figure/vocabulary.json` is `{"version": 1, "gestures": [...], "framings": [...], "moods": [...]}`, for a consumer that does not run TypeScript. `version` rises only on a breaking change and a new key is additive, so read the keys you know.
 
