@@ -1,8 +1,0 @@
-claim_id = "7da1d38b89ed46b39017778f4f4a8ab9"
-agent = "Claude f80981d9-5ce8-4998-b377-311a872bb5e0"
-role = "builder"
-base = "c6413c3f00e88402322c755289482732a2c0743b"
-branch = "claude/issue-270-the-look-step-shows-an-agent-s-video-loo"
-scope = [".aco/ahead-of-caller.toml", "AGENTS.md", "README.md", "docs/ARCHITECTURE.md", "docs/VISION.md", "package.json", "pnpm-lock.yaml", "scripts/check_packed_tarball.sh", "src/figureLook.ts", "src/hideUntilShown.browser.test.ts", "src/hideUntilShown.ts", "src/look.browser.test.ts", "src/look.ts", "src/lookOptions.ts", "src/lookStep.test.ts", "src/lookStep.ts", "src/mountOptions.ts", "src/videoLook.browser.test.ts", "src/videoLook.nogesture.browser.test.ts", "src/videoLook.ts", "tests/e2e", "tests/videoRoute.ts", "vitest.config.ts"]
-opened_commit = "e2416ad59915a442632cb056e0d83a039845ebab"
-whole_reason = "The order, the look that needs it and the reports that tell it change one public contract; apart, the first part would have no caller and the contract would change twice."
