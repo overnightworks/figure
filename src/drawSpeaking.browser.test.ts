@@ -1,6 +1,6 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { cdp } from 'vitest/browser';
-import { activatePage, centreOf, emulateReducedMotion, faceDifference, nextFrame, removeSpeakers, restorePageVisibility, setPageVisibility, speakerAt } from '../tests/browserCanvas.js';
+import { activatePage, centreOf, emulateReducedMotion, faceDifference, nextFrame, readPixels, removeSpeakers, restorePageVisibility, setPageVisibility, speakerAt, spotsOf } from '../tests/browserCanvas.js';
 import { vrmParts } from '../tests/figureFixtures.js';
 import { buildGlb } from '../tests/glbBuilder.js';
 import { chinPoseShare, drawNear, startFigureWatch, type FigureWatch } from '../tests/figureWatch.js';
@@ -13,7 +13,7 @@ import { analysisWindowLength } from './vowelWeights.js';
 
 /** How far a speaker at the far side of the page turns the nose, in pixels at a canvas 200 wide, and how far the thinking look turns it the other way. */
 const turnedPixels = 10;
-/** The dark pixels of the face a neutral picture differs from the neutral baseline by, at most, even with the sway's drift, and the fewest a shown mood's differs by; the least any of the five moods moves is well over the first. */
+/** The dark pixels of the face a neutral picture differs from the neutral baseline by, at most, with the idle motion held or the same in both, and the fewest a shown mood's differs by; the least any of the five moods moves is well over the first. */
 const neutralFaceDifference = 60;
 const shownFaceDifference = 100;
 /** What a settled face's consecutive pictures differ by at most, and how many of them in a row show the face has stopped easing. */
@@ -21,6 +21,8 @@ const settledFaceDifference = 30;
 const settledPictures = 3;
 /** The pictures over whose least difference the face is judged. */
 const shownPictures = 7;
+/** The share the draws of a figure and of its twin lie near, so both live the same idle motion; this share turns the head far in a glance, which the comparison has to withstand. */
+const wideGlanceShare = 0.9;
 const farRight = 5000;
 const level = 100;
 
@@ -380,16 +382,32 @@ describe('a figure whose agent speaks', () => {
 
 		type Face = Awaited<ReturnType<FigureWatch['featuresNow']>>;
 
+		/** By how much the face differs, in the next picture, from what it is compared with. */
+		type Comparison = () => Promise<number>;
+
+		/** The face on `canvas` against `baseline`, one earlier picture, which the idle motion of normal motion moves away from. */
+		function against(canvas: HTMLCanvasElement, baseline: Face): Comparison {
+			return async () => faceDifference(baseline, await watch.featuresNow(canvas));
+		}
+
+		/** The face on `canvas` against the one on `twin` after the same next step of the stepped clock: two figures that live the same idle motion, so only a mood tells them apart. */
+		function againstTwin(canvas: HTMLCanvasElement, twin: HTMLCanvasElement): Comparison {
+			return async () => {
+				const face = await watch.featuresOfNextStep(canvas);
+				return faceDifference(spotsOf(readPixels(twin), twin.width, twin.height), face);
+			};
+		}
+
 		/** The least difference of `shownPictures` pictures: a mood that shows differs in every one, and a blink that covers a few of them cannot make a neutral face differ in all. */
-		async function differenceFrom(canvas: HTMLCanvasElement, baseline: Face): Promise<number> {
+		async function leastDifference(compare: Comparison): Promise<number> {
 			const differences: number[] = [];
-			for (let read = 0; read < shownPictures; read++) differences.push(faceDifference(baseline, await watch.featuresNow(canvas)));
+			for (let read = 0; read < shownPictures; read++) differences.push(await compare());
 			return Math.min(...differences);
 		}
 
-		/** Waits until the face differs from `baseline` by a number that `test` accepts. */
-		async function waitForFace(canvas: HTMLCanvasElement, baseline: Face, test: (difference: number) => boolean): Promise<void> {
-			await vi.waitFor(async () => expect(test(await differenceFrom(canvas, baseline))).toBe(true), { timeout: 15000 });
+		/** Waits until the face differs by a number that `test` accepts. */
+		async function waitForFace(compare: Comparison, test: (difference: number) => boolean): Promise<void> {
+			await vi.waitFor(async () => expect(test(await leastDifference(compare))).toBe(true), { timeout: 15000 });
 		}
 
 		/** Waits until the face has stopped easing: three pictures in a row differ from the one before by less than a settled face's difference. */
@@ -424,7 +442,7 @@ describe('a figure whose agent speaks', () => {
 			handle.speak({ mood });
 
 			if (reduced) expect(shown(faceDifference(baseline, await watch.featuresOfNextFrame(canvas)))).toBe(true);
-			else await waitForFace(canvas, baseline, shown);
+			else await waitForFace(against(canvas, baseline), shown);
 		});
 
 		it('shows two moods differently', async () => {
@@ -432,25 +450,29 @@ describe('a figure whose agent speaks', () => {
 			const baseline = await watch.featuresNow(canvas);
 
 			handle.speak({ mood: figureMood.happy });
-			await waitForFace(canvas, baseline, shown);
+			await waitForFace(against(canvas, baseline), shown);
 			const happy = await watch.featuresNow(canvas);
 			handle.speak({ mood: figureMood.sad });
 
-			await waitForFace(canvas, happy, shown);
+			await waitForFace(against(canvas, happy), shown);
 		});
 
 		it.each([
 			['speak(null)', (handle: FigureHandle) => handle.speak(null)],
 			['a sentence without a mood', (handle: FigureHandle) => handle.speak({})]
 		])('returns the face to the neutral one on %s', async (_, next) => {
+			drawNear(wideGlanceShare);
+			await watch.takeOverFrames();
 			const { canvas, handle } = await watch.mountFigure();
-			const baseline = await watch.featuresNow(canvas);
+			const { canvas: twin } = await watch.mountFigure();
+			await vi.waitFor(() => expect(watch.framesPending()).toBe(2));
+			const difference = againstTwin(canvas, twin);
 			handle.speak({ mood: figureMood.surprised });
-			await waitForFace(canvas, baseline, shown);
+			await waitForFace(difference, shown);
 
 			next(handle);
 
-			await waitForFace(canvas, baseline, neutral);
+			await waitForFace(difference, neutral);
 		});
 
 		// The sway and the glance move a neutral face between a baseline and a later picture; held still, a face that stays neutral reads the same.
@@ -465,9 +487,9 @@ describe('a figure whose agent speaks', () => {
 
 				expect(() => handle.speak({ mood: unknown as FigureMood })).not.toThrow();
 
-				expect(neutral(await differenceFrom(canvas, baseline))).toBe(true);
+				expect(neutral(await leastDifference(against(canvas, baseline)))).toBe(true);
 				await nextFrame();
-				expect(neutral(await differenceFrom(canvas, baseline))).toBe(true);
+				expect(neutral(await leastDifference(against(canvas, baseline)))).toBe(true);
 			});
 		});
 
@@ -479,7 +501,7 @@ describe('a figure whose agent speaks', () => {
 			handle.listen(speakerAt(farRight, level));
 			handle.speak({ mood: figureMood.angry });
 
-			await waitForFace(canvas, baseline, shown);
+			await waitForFace(against(canvas, baseline), shown);
 		});
 
 		describe('with a voice', () => {
