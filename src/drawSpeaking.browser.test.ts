@@ -1,6 +1,6 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { cdp } from 'vitest/browser';
-import { activatePage, centreOf, emulateReducedMotion, faceDifference, nextFrame, removeSpeakers, restorePageVisibility, setPageVisibility, speakerAt } from '../tests/browserCanvas.js';
+import { activatePage, centreOf, emulateReducedMotion, faceDifference, nextFrame, readPixels, removeSpeakers, restorePageVisibility, setPageVisibility, speakerAt, spotsOf } from '../tests/browserCanvas.js';
 import { vrmParts } from '../tests/figureFixtures.js';
 import { buildGlb } from '../tests/glbBuilder.js';
 import { chinPoseShare, drawNear, startFigureWatch, type FigureWatch } from '../tests/figureWatch.js';
@@ -13,7 +13,7 @@ import { analysisWindowLength } from './vowelWeights.js';
 
 /** How far a speaker at the far side of the page turns the nose, in pixels at a canvas 200 wide, and how far the thinking look turns it the other way. */
 const turnedPixels = 10;
-/** The dark pixels of the face a neutral picture differs from the neutral baseline by, at most, even with the sway's drift, and the fewest a shown mood's differs by; the least any of the five moods moves is well over the first. */
+/** The dark pixels of the face a neutral picture differs from the neutral baseline by, at most, with the idle motion held or the same in both, and the fewest a shown mood's differs by; the least any of the five moods moves is well over the first. */
 const neutralFaceDifference = 60;
 const shownFaceDifference = 100;
 /** What a settled face's consecutive pictures differ by at most, and how many of them in a row show the face has stopped easing. */
@@ -21,6 +21,10 @@ const settledFaceDifference = 30;
 const settledPictures = 3;
 /** The pictures over whose least difference the face is judged. */
 const shownPictures = 7;
+/** The share the draws of a figure and of its twin lie near, so both live the same idle motion; at this share a glance turns the head far, which the comparison has to withstand. */
+const wideGlanceShare = 0.9;
+/** The milliseconds of one step while a mood eases, in frames a figure still keeps, so few draws cover the ease. */
+const easeStepMilliseconds = 50;
 const farRight = 5000;
 const level = 100;
 
@@ -392,6 +396,20 @@ describe('a figure whose agent speaks', () => {
 			await vi.waitFor(async () => expect(test(await differenceFrom(canvas, baseline))).toBe(true), { timeout: 15000 });
 		}
 
+		/**
+		 * Waits until the face on `canvas` differs, by a number that `test` accepts, from the one on `twin` after the same step of the stepped clock. The two
+		 * figures live the same idle motion and blink together, so only a mood tells them apart and one picture of each judges it.
+		 */
+		async function waitForTwinFaces(canvas: HTMLCanvasElement, twin: HTMLCanvasElement, test: (difference: number) => boolean): Promise<void> {
+			await vi.waitFor(
+				async () => {
+					const face = await watch.featuresOfNextStep(canvas, easeStepMilliseconds);
+					expect(test(faceDifference(spotsOf(readPixels(twin), twin.width, twin.height), face))).toBe(true);
+				},
+				{ timeout: 15000 }
+			);
+		}
+
 		/** Waits until the face has stopped easing: three pictures in a row differ from the one before by less than a settled face's difference. */
 		async function waitForSettledFace(canvas: HTMLCanvasElement): Promise<void> {
 			let previous = await watch.featuresNow(canvas);
@@ -443,14 +461,17 @@ describe('a figure whose agent speaks', () => {
 			['speak(null)', (handle: FigureHandle) => handle.speak(null)],
 			['a sentence without a mood', (handle: FigureHandle) => handle.speak({})]
 		])('returns the face to the neutral one on %s', async (_, next) => {
+			drawNear(wideGlanceShare);
+			await watch.takeOverFrames();
 			const { canvas, handle } = await watch.mountFigure();
-			const baseline = await watch.featuresNow(canvas);
+			const { canvas: twin } = await watch.mountFigure();
+			await vi.waitFor(() => expect(watch.framesPending()).toBe(2));
 			handle.speak({ mood: figureMood.surprised });
-			await waitForFace(canvas, baseline, shown);
+			await waitForTwinFaces(canvas, twin, shown);
 
 			next(handle);
 
-			await waitForFace(canvas, baseline, neutral);
+			await waitForTwinFaces(canvas, twin, neutral);
 		});
 
 		// The sway and the glance move a neutral face between a baseline and a later picture; held still, a face that stays neutral reads the same.

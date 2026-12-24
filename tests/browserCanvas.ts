@@ -235,7 +235,7 @@ export function useFakeFrameClock(receive: (clock: FrameClock) => void): void {
 	afterEach(() => clock?.restore());
 }
 
-/** The milliseconds one step of a stepped clock lasts: a frame at 60 Hz. */
+/** The milliseconds one step of a stepped clock lasts by default: a frame at 60 Hz. */
 export const steppedFrameMilliseconds = 1000 / 60;
 
 /**
@@ -250,9 +250,9 @@ export async function takeOverFrames(figureMilliseconds: () => number = () => pe
 	return clock;
 }
 
-/** Moves a stepped clock on by one frame at 60 Hz and returns the face features of what the figure drew on `canvas` in that step; a canvas that holds nothing yet reads as empty. */
-export function featuresOfStep(clock: FrameClock, canvas: HTMLCanvasElement): Record<FaceFeature, Spot[]> {
-	clock.advance(steppedFrameMilliseconds);
+/** Moves a stepped clock on by one frame of `milliseconds`, otherwise at 60 Hz, and returns the face features of what the figure drew on `canvas` in that step; a canvas that holds nothing yet reads as empty. */
+export function featuresOfStep(clock: FrameClock, canvas: HTMLCanvasElement, milliseconds = steppedFrameMilliseconds): Record<FaceFeature, Spot[]> {
+	clock.advance(milliseconds);
 	return spotsOf(readPixels(canvas), canvas.width, canvas.height);
 }
 
