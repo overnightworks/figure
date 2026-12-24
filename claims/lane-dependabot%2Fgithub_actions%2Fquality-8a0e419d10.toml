@@ -1,7 +1,0 @@
-claim_id = "a12b21fd5fc04f97bae3fbe880174810"
-agent = "Claude f80981d9-5ce8-4998-b377-311a872bb5e0"
-role = "builder"
-base = "4f946a1b38d24486ced8f21273a67aee4a992f42"
-branch = "dependabot/github_actions/quality-8a0e419d10"
-scope = [".github/workflows/ci.yml", ".github/workflows/code-scanning.yml", ".github/workflows/release.yml"]
-opened_commit = "152e7136ecb3480d2dea414ca932fcb13e8e0743"
