@@ -83,6 +83,7 @@ describe('a video look through show', { timeout: 60_000 }, () => {
 		expect([video.style.opacity, video.style.position]).toEqual(['0', 'absolute']);
 		expect(canvas.getBoundingClientRect()).toEqual(canvasBox);
 		expect(look.host.getBoundingClientRect()).toEqual(hostBox);
+		expect([look.host.scrollWidth, look.host.scrollHeight]).toEqual([look.host.clientWidth, look.host.clientHeight]);
 		expect(look.reports).toEqual([shown(figure)]);
 		held.open();
 		await look.reported(shown(figure), shown(session.look));
@@ -154,6 +155,7 @@ describe('a video look through show', { timeout: 60_000 }, () => {
 
 		expect(canvas.style.opacity).toBe('0');
 		expect(video.getBoundingClientRect()).toEqual(videoBox);
+		expect([look.host.scrollWidth, look.host.scrollHeight]).toEqual([look.host.clientWidth, look.host.clientHeight]);
 		expect(audible(video)).toBe(true);
 		await look.reported(shown(session.look), shown(figure));
 		expect(atShown).toEqual([['CANVAS']]);
