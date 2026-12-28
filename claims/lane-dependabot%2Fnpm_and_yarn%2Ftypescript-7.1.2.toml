@@ -1,7 +1,0 @@
-claim_id = "571b88e50bd147d5a9b395b6f7b02cf8"
-agent = "Claude f8e536fd-b760-4604-b72a-21f66e26e925"
-role = "builder"
-base = "2531aa73f2b4d13f7c9170aefdb59f0fe507b7e0"
-branch = "dependabot/npm_and_yarn/typescript-7.1.2"
-scope = ["package.json", "pnpm-lock.yaml"]
-opened_commit = "f2fadef27306fbc661ba14c1b18fe1867331ab0d"
