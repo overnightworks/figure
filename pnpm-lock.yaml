@@ -177,13 +177,13 @@ importers:
     dependencies:
       '@pixiv/three-vrm':
         specifier: ~3.6.1
-        version: 3.6.1(three@0.187.0)
+        version: 3.6.1(three@0.188.0)
       '@pixiv/three-vrm-animation':
         specifier: ~3.6.1
-        version: 3.6.1(three@0.187.0)
+        version: 3.6.1(three@0.188.0)
       three:
-        specifier: ~0.187.0
-        version: 0.187.0
+        specifier: ~0.188.0
+        version: 0.188.0
     devDependencies:
       '@playwright/test':
         specifier: ^1.66.1
@@ -218,8 +218,6 @@ importers:
       vitest:
         specifier: ~5.1.2
         version: 5.1.2(@types/node@24.19.5)(@vitest/browser-playwright@5.1.2)(@vitest/coverage-v8@5.1.2)(@vitest/ui@5.1.2)(vite@8.4.4(@types/node@24.19.5))
-
-  tests/e2e/consumer: {}
 
 packages:
 
@@ -853,8 +851,8 @@ packages:
   std-env@4.3.0:
     resolution: {integrity: sha512-OtU/EgQ1kIm5KwqQpBC6ZEMXrZRui11w8zgfTWp8cdO9B8OaPsbA8bTHO2P+HNo1VlUTGMVBwPhydu6poeXiag==}
 
-  three@0.187.0:
-    resolution: {integrity: sha512-Qiu7R+Cmh8CstZsY1uJOSWnVlfo7ZtNLV7mF8Jltk3LB3AtDu9cRZlcnRKkAk8Y4z6KKw35z7Y7Urd7jWY8etA==}
+  three@0.188.0:
+    resolution: {integrity: sha512-GaivmqgAanchd5Jcw3qV2BY6HwWjkJsYDIuG7MHFNAiVFqrJJjgUtZR+wfCNNIfoWb7pFGcI5nywzfeyvCamYg==}
 
   tinybench@6.2.3:
     resolution: {integrity: sha512-Al01C2JIBnO2CXCAPbpAl6sUiOZHeThGtHYNTa51JRw9PyWOCdr+9Ong05R4qg/Sk3+H645E8ov1h2c58ityNw==}
@@ -1017,58 +1015,58 @@ snapshots:
 
   '@oxc-project/types@0.163.0': {}
 
-  '@pixiv/three-vrm-animation@3.6.1(three@0.187.0)':
+  '@pixiv/three-vrm-animation@3.6.1(three@0.188.0)':
     dependencies:
-      '@pixiv/three-vrm-core': 3.6.1(three@0.187.0)
+      '@pixiv/three-vrm-core': 3.6.1(three@0.188.0)
       '@pixiv/types-vrmc-vrm-1.0': 3.6.1
       '@pixiv/types-vrmc-vrm-animation-1.0': 3.6.1
-      three: 0.187.0
+      three: 0.188.0
 
-  '@pixiv/three-vrm-core@3.6.1(three@0.187.0)':
+  '@pixiv/three-vrm-core@3.6.1(three@0.188.0)':
     dependencies:
       '@pixiv/types-vrm-0.0': 3.6.1
       '@pixiv/types-vrmc-vrm-1.0': 3.6.1
-      three: 0.187.0
+      three: 0.188.0
 
-  '@pixiv/three-vrm-materials-hdr-emissive-multiplier@3.6.1(three@0.187.0)':
+  '@pixiv/three-vrm-materials-hdr-emissive-multiplier@3.6.1(three@0.188.0)':
     dependencies:
       '@pixiv/types-vrmc-materials-hdr-emissive-multiplier-1.0': 3.6.1
-      three: 0.187.0
+      three: 0.188.0
 
-  '@pixiv/three-vrm-materials-mtoon@3.6.1(three@0.187.0)':
+  '@pixiv/three-vrm-materials-mtoon@3.6.1(three@0.188.0)':
     dependencies:
       '@pixiv/types-vrm-0.0': 3.6.1
       '@pixiv/types-vrmc-materials-mtoon-1.0': 3.6.1
-      three: 0.187.0
+      three: 0.188.0
 
-  '@pixiv/three-vrm-materials-v0compat@3.6.1(three@0.187.0)':
+  '@pixiv/three-vrm-materials-v0compat@3.6.1(three@0.188.0)':
     dependencies:
       '@pixiv/types-vrm-0.0': 3.6.1
       '@pixiv/types-vrmc-materials-mtoon-1.0': 3.6.1
-      three: 0.187.0
+      three: 0.188.0
 
-  '@pixiv/three-vrm-node-constraint@3.6.1(three@0.187.0)':
+  '@pixiv/three-vrm-node-constraint@3.6.1(three@0.188.0)':
     dependencies:
       '@pixiv/types-vrmc-node-constraint-1.0': 3.6.1
-      three: 0.187.0
+      three: 0.188.0
 
-  '@pixiv/three-vrm-springbone@3.6.1(three@0.187.0)':
+  '@pixiv/three-vrm-springbone@3.6.1(three@0.188.0)':
     dependencies:
       '@pixiv/types-vrm-0.0': 3.6.1
       '@pixiv/types-vrmc-springbone-1.0': 3.6.1
       '@pixiv/types-vrmc-springbone-extended-collider-1.0': 3.6.1
       '@pixiv/types-vrmc-springbone-limit-1.0': 3.6.1
-      three: 0.187.0
+      three: 0.188.0
 
-  '@pixiv/three-vrm@3.6.1(three@0.187.0)':
+  '@pixiv/three-vrm@3.6.1(three@0.188.0)':
     dependencies:
-      '@pixiv/three-vrm-core': 3.6.1(three@0.187.0)
-      '@pixiv/three-vrm-materials-hdr-emissive-multiplier': 3.6.1(three@0.187.0)
-      '@pixiv/three-vrm-materials-mtoon': 3.6.1(three@0.187.0)
-      '@pixiv/three-vrm-materials-v0compat': 3.6.1(three@0.187.0)
-      '@pixiv/three-vrm-node-constraint': 3.6.1(three@0.187.0)
-      '@pixiv/three-vrm-springbone': 3.6.1(three@0.187.0)
-      three: 0.187.0
+      '@pixiv/three-vrm-core': 3.6.1(three@0.188.0)
+      '@pixiv/three-vrm-materials-hdr-emissive-multiplier': 3.6.1(three@0.188.0)
+      '@pixiv/three-vrm-materials-mtoon': 3.6.1(three@0.188.0)
+      '@pixiv/three-vrm-materials-v0compat': 3.6.1(three@0.188.0)
+      '@pixiv/three-vrm-node-constraint': 3.6.1(three@0.188.0)
+      '@pixiv/three-vrm-springbone': 3.6.1(three@0.188.0)
+      three: 0.188.0
 
   '@pixiv/types-vrm-0.0@3.6.1': {}
 
@@ -1484,7 +1482,7 @@ snapshots:
 
   std-env@4.3.0: {}
 
-  three@0.187.0: {}
+  three@0.188.0: {}
 
   tinybench@6.2.3: {}
 
