@@ -54,7 +54,7 @@ A look is `{ kind: 'figure', path }` or `{ kind: 'video', path, iceServers }`, a
 | `unsupported` | the canvas gives no WebGL 2 context |
 | `refused` | the check refused the file, or loading or drawing failed; `checkFigure(bytes)` names a refused file's rules |
 | `lost` | the canvas's WebGL context was lost |
-| `slow` | the figure's frames are too slow for this device (`src/frameTimeGuard.ts`) |
+| `slow` | the figure's frames were too slow for this device before it had drawn well for 5 s; a figure that has is never ended by it (`src/frameTimeGuard.ts`) |
 | `unloaded` | the figure file or a look's code did not come |
 | `closed` | a video failed, stopped or may not sound |
 

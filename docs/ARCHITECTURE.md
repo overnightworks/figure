@@ -41,7 +41,7 @@ flowchart TD
     figureMount --> frame["figureFrame.ts, gestureLayer.ts: camera, lights, one frame"]
     frame --> framingCamera["framingCamera.ts: where the camera stands and how it eases, pure"]
     figureMount --> voice["voiceTap.ts, vowelWeights.ts, soundMouth.ts: the host's voice and sounds to mouth weights"]
-    figureMount --> guard["frameTimeGuard.ts: the slow test, pure"]
+    figureMount --> guard["frameTimeGuard.ts: slow or proven, pure"]
     figureMount --> signals["signals.ts, gestures.ts, framings.ts: closed sets"]
     draw --> clipLoader["clipLoader.ts: .vrma into three objects"] & roomLoader["roomLoader.ts: a room GLB into a three scene"]
     look["look.ts: show, preload"] --> lookStep["lookStep.ts: the looks' order, the kept facts, the reports; pure"]
@@ -61,7 +61,7 @@ flowchart TD
 - No module that `index.ts`, `/codes` or `/profile` reaches imports three. `overnightworks-figure/vocabulary.json` is written from the gesture, framing and mood sets after `tsc`, and `scripts/check_packed_tarball.sh` compares it with the installed sets.
 - `draw.ts` is the drawing code's entry, no export of the package: `mount`, which in production only `figureLook.ts` reaches, by `import()`.
 - `look.ts` is the one module of `overnightworks-figure/look`. `lookStep.ts`, pure, owns the order of an agent's looks, the facts the app reported last and the reports. `figureLook.ts` is the one module that calls `fetch`: a figure look's file, clips and room. `videoLook.ts` alone names video's browser package, an optional peer, by `import()`; its `watch` owns the connection. A figure behind a video look is its fallback, while the video loads and after it ends.
-- `figureMount.ts` owns the loop, the one place that draws; it runs only while the page is visible and the canvas is in the viewport, and ends a figure that is too slow or lost its context, with no restore.
+- `figureMount.ts` owns the loop, the one place that draws; it runs only while the page is visible and the canvas is in the viewport, and ends a figure that lost its context, or that is too slow before its frame-time guard has proven it, with no restore.
 - `figureMotion.ts` owns the order of the states (speaking over thinking over listening over idle) and the blending between them, pure. The host reports a fact and the package decides the motion.
 - `framingCamera.ts`, pure, owns where the camera stands; the camera does not depend on the room, so the far plane bounds how deep a room can show. `figureFrame.ts` owns the picture.
 - `clipLoader.ts` and `roomLoader.ts` parse only what the check passed: the check is the only gate.

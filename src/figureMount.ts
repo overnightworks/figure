@@ -4,7 +4,7 @@ import { checkClip, checkFigure, checkRoom } from './check.js';
 import { createFigureStage, type FigureStage } from './figureFrame.js';
 import { loadFigure } from './figureLoader.js';
 import { createFigureMotion, type FigureFacts, type FigureMotion, type SpeakerOffset } from './figureMotion.js';
-import { isSlow, recordFrameInterval } from './frameTimeGuard.js';
+import { afterPause, judgeFrames, noFrames, recordFrameInterval, type FrameRecord, type FrameVerdict } from './frameTimeGuard.js';
 import type { LoadedClip } from './gestureLayer.js';
 import { defaultFraming, isFigureFraming, type FigureFraming } from './framings.js';
 import { isFigureGesture, type FigureGesture } from './gestures.js';
@@ -185,8 +185,8 @@ function createLoopVerbs(stage: FigureStage, state: LoopState): Verbs {
 
 /**
  * Draws the stage now, then each animation frame while the page is visible and the canvas is in the viewport: the loop is the one
- * place that draws. A context lost while it runs, or a frame-time guard that finds the figure slow, ends it: the loop and its
- * listeners go, then `onEnd` is called once with the reason. Its `stop` ends it for good; a second call does nothing. Each frame draws
+ * place that draws. A context lost while it runs, or a frame-time guard that finds the figure slow before it has proven it, ends it:
+ * the loop and its listeners go, then `onEnd` is called once with the reason. Its `stop` ends it for good; a second call does nothing. Each frame draws
  * the pose the motion gives for the facts the host reported by then.
  */
 function runLoop(stage: FigureStage, canvas: HTMLCanvasElement, onEnd: (ending: LoopEnding) => void): Loop {
@@ -200,20 +200,27 @@ function runLoop(stage: FigureStage, canvas: HTMLCanvasElement, onEnd: (ending: 
 		reducedMotion: matchMedia(reducedMotionQuery)
 	};
 	const frames = createFrameDrawer(stage, canvas, state);
-	/** The last frame intervals the guard judges, in milliseconds; a pause starts them anew. */
-	let recentIntervals: readonly number[] = [];
+	/** What the guard holds of the frames; none once it has proven the figure, and from then on no frame is judged. */
+	let unproven: FrameRecord | undefined = noFrames;
 	let pendingFrame: number | undefined;
 	let inViewport = false;
+	/** What the guard says of the frame just drawn, `interval` after the one before; nothing once the figure is proven. */
+	const judge = (interval: number): FrameVerdict | undefined => {
+		if (unproven === undefined) return undefined;
+		unproven = recordFrameInterval(unproven, interval);
+		const verdict = judgeFrames(unproven);
+		if (verdict === 'proven') unproven = undefined;
+		return verdict;
+	};
 	const onFrame = (time: number) => {
-		recentIntervals = recordFrameInterval(recentIntervals, frames.next(time));
-		if (isSlow(recentIntervals)) end(figureSignal.slow);
+		if (judge(frames.next(time)) === 'slow') end(figureSignal.slow);
 		else pendingFrame = requestAnimationFrame(onFrame);
 	};
 	/** Runs the loop while it may, stops a frame it has requested while it may not; a resumed loop draws at once. */
 	const syncWithPage = () => {
 		const mayRun = !state.stopped && inViewport && document.visibilityState === 'visible';
 		if (mayRun && pendingFrame === undefined) {
-			recentIntervals = [];
+			unproven &&= afterPause(unproven);
 			frames.resume();
 			pendingFrame = requestAnimationFrame(onFrame);
 		} else if (!mayRun && pendingFrame !== undefined) {

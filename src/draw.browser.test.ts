@@ -628,6 +628,74 @@ describe('mount in a browser', () => {
 				expect(second.signals).toEqual([figureSignal.drawn]);
 			});
 
+			/** The interval of a frame the guard keeps, and the frames of it that fill the window the guard judges none of. */
+			const goodMilliseconds = 50;
+			const unjudgedFrames = 39;
+
+			/** Mounts a figure whose loop runs on the fake clock and runs `count` good frames of it. */
+			async function mountedAfter(count: number, canvas = attachedCanvas()) {
+				const mounted = await mountOn(canvas, buildConformantVrm());
+				await vi.waitFor(() => expect(clock.pending).toBe(1));
+				runFrames(clock, count, goodMilliseconds);
+				return { canvas, ...mounted };
+			}
+
+			/** The good frames that prove a new figure: the window, then 5 s of judged ones. */
+			const provingFrames = unjudgedFrames + 100;
+
+			it('keeps a figure it has proven through any later slow phase, drawing on and telling nothing', async () => {
+				const { handle, signals } = await mountedAfter(provingFrames);
+				const requested = clock.requested;
+
+				runFrames(clock, 120, 60);
+
+				expect(signals).toEqual([figureSignal.drawn]);
+				expect(handle.signal).toBe(figureSignal.drawn);
+				expect(clock.requested).toBe(requested + 120);
+				expect(clock.pending).toBe(1);
+			});
+
+			it('gives a proven figure lost, once, when its context is lost', async () => {
+				const { canvas, signals } = await mountedAfter(provingFrames);
+
+				loseContext(canvas);
+
+				await vi.waitFor(() => expect(signals).toEqual([figureSignal.drawn, figureSignal.lost]));
+				expect(clock.pending).toBe(0);
+			});
+
+			/** Each pause stops the loop and then lets it run again. */
+			const pauses: Record<string, (canvas: HTMLCanvasElement) => Promise<void>> = {
+				'the page is hidden': async () => {
+					setPageVisibility('hidden');
+					await vi.waitFor(() => expect(clock.pending).toBe(0));
+					clock.advance(10_000);
+					setPageVisibility('visible');
+				},
+				'the canvas is out of the viewport': async (canvas) => {
+					canvas.className = 'small away';
+					await vi.waitFor(() => expect(clock.pending).toBe(0));
+					clock.advance(10_000);
+					canvas.className = 'small';
+				}
+			};
+
+			describe.each(Object.keys(pauses))('after a time in which %s', (pause) => {
+				it.each([
+					['proves the figure with the seconds left', unjudgedFrames + 40, [figureSignal.drawn]],
+					['does not count the frames that refill the window', unjudgedFrames + 16, [figureSignal.drawn, figureSignal.slow]]
+				])('%s', async (_, framesAfter, expected) => {
+					const { canvas, signals } = await mountedAfter(unjudgedFrames + 60);
+
+					await pauses[pause]!(canvas);
+					await vi.waitFor(() => expect(clock.pending).toBe(1));
+					runFrames(clock, framesAfter, goodMilliseconds);
+					runFrames(clock, 40, 60);
+
+					expect(signals).toEqual(expected);
+				});
+			});
+
 			it('disposes a slow figure twice without an error, and gives no further signal', async () => {
 				const { handle, signals } = await mountOn(attachedCanvas(), buildConformantVrm());
 				await vi.waitFor(() => expect(clock.pending).toBe(1));

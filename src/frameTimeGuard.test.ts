@@ -1,19 +1,24 @@
 import { describe, expect, it } from 'vitest';
-import { frameWindowLength, isSlow, recordFrameInterval, slowMedianMilliseconds } from './frameTimeGuard.js';
+import { afterPause, frameWindowLength, isSlow, judgeFrames, noFrames, provingMilliseconds, recordFrameInterval, slowMedianMilliseconds, type FrameRecord, type FrameVerdict } from './frameTimeGuard.js';
 
 /** The intervals of `count` frames, each `milliseconds` long. */
 function framesOf(milliseconds: number, count: number): number[] {
 	return Array.from({ length: count }, () => milliseconds);
 }
 
-/** The window the guard holds after each of `intervals` is recorded in turn. */
-function recordAll(intervals: readonly number[]): readonly number[] {
-	return intervals.reduce<readonly number[]>((window, interval) => recordFrameInterval(window, interval), []);
+/** What the guard holds after each of `intervals` is recorded in turn, going on from `record`. */
+function recordAll(intervals: readonly number[], record: FrameRecord = noFrames): FrameRecord {
+	return intervals.reduce(recordFrameInterval, record);
 }
 
 const half = frameWindowLength / 2;
 const above = slowMedianMilliseconds + 5;
 const below = slowMedianMilliseconds - 5;
+/** The frames before the window is full, which the guard does not judge. */
+const unjudged = frameWindowLength - 1;
+const good = 50;
+/** The good frames, judged ones, whose time together is the time a figure is proven in. */
+const provingFrames = provingMilliseconds / good;
 
 describe('the frame-time guard', () => {
 	it.each([
@@ -29,13 +34,37 @@ describe('the frame-time guard', () => {
 	});
 
 	it('gives no slow once the slow intervals have left the window', () => {
-		expect(isSlow(recordAll([...framesOf(above, frameWindowLength), ...framesOf(below, frameWindowLength)]))).toBe(false);
+		expect(isSlow(recordAll([...framesOf(above, frameWindowLength), ...framesOf(below, frameWindowLength)]).window)).toBe(false);
 	});
 
 	it('keeps the newest window of intervals and drops the oldest', () => {
-		const window = recordAll([...framesOf(below, frameWindowLength + 1), above]);
+		const { window } = recordAll([...framesOf(below, frameWindowLength + 1), above]);
 
 		expect(window).toHaveLength(frameWindowLength);
 		expect(window.at(-1)).toBe(above);
+	});
+
+	/** The frames that bring the judged time to 3 900 ms, from which the slow frames that fill a slow window reach the proving time on the last of them. */
+	const nearProven = framesOf(good, unjudged + 78);
+
+	it.each<[string, readonly number[], FrameVerdict]>([
+		['good frames one judged interval short of the proving time, the first 39 adding nothing', framesOf(good, unjudged + provingFrames - 1), 'undecided'],
+		['good frames one millisecond short of the proving time', [...framesOf(good, unjudged + provingFrames - 1), good - 1], 'undecided'],
+		['good frames that reach the proving time exactly', framesOf(good, unjudged + provingFrames), 'proven'],
+		['one very long interval among quick ones, which counts no longer than the slow median', [...framesOf(10, frameWindowLength), provingMilliseconds], 'undecided'],
+		['frames slow after some good seconds, before the proving time', [...framesOf(good, unjudged + 60), ...framesOf(above, half)], 'slow'],
+		['slow frames one short of a slow window, just short of the proving time', [...nearProven, ...framesOf(above, half - 1)], 'undecided'],
+		['the frame that would complete the proving time and also fills a slow window', [...nearProven, ...framesOf(above, half)], 'slow']
+	])('judges %s', (_description, intervals, verdict) => {
+		expect(judgeFrames(recordAll(intervals))).toBe(verdict);
+	});
+
+	it.each<[string, number, FrameVerdict]>([
+		['the judged time reaches the proving time', unjudged + provingFrames - 60, 'proven'],
+		['the judged time stays short of it', unjudged + provingFrames - 61, 'undecided']
+	])('starts the window anew after a pause and keeps the seconds judged before it: %s', (_description, framesAfter, verdict) => {
+		const beforePause = recordAll(framesOf(good, unjudged + 60));
+
+		expect(judgeFrames(recordAll(framesOf(good, framesAfter), afterPause(beforePause)))).toBe(verdict);
 	});
 });

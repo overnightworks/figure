@@ -2,15 +2,17 @@
 // texel budget at the side budget, and as many morph targets on one mesh as the file budget leaves; the script refuses unless
 // checkFigure passes it, mounts it in headless Chromium on a canvas 390 CSS pixels wide at a device scale factor of 2 (the
 // highest ratio the package draws at) under the script policy of the browser layer, and reports the median and the 95th
-// percentile of the frame interval over 300 frames, whether `slow` came, the WebGL renderer the browser used, and the GPU
+// percentile of the frame interval over 300 frames, whether any 40 successive frame intervals of one mount were slow by the
+// frame-time guard's rule (a mount the guard has proven is never ended by `slow`, so the signal alone does not tell), the
+// WebGL renderer the browser used, and the GPU
 // memory computed from what the figure uploads: its textures with their mip chains, its morph target data (three's float
 // texture layout at the browser's largest texture size), its vertex buffers and its index buffers. The bone texture, the shader
-// programs and the drawing buffer are not counted. `slow` ends a mount, so the frames come from as many mounts on fresh canvases
-// as they take. A budget changes only on such a measurement.
+// programs and the drawing buffer are not counted. `slow` ends a mount that is not proven, so the frames come from as many mounts
+// on fresh canvases as they take. A budget changes only on such a measurement.
 // It then measures a persona's clip at the clip profile's budgets: the test builder writes a clip of every bone a clip owns, ten
 // seconds long and filling the byte budget with keys, the script refuses unless checkClip passes it, and a conformant synthetic
 // figure (the budget figure is slow on its own in this renderer) is mounted with it. The report gives the longest main-thread task
-// after the mount (the parse), the frame interval without a clip and while the clip plays, whether `slow` came, and how many pixels
+// after the mount (the parse), the frame interval without a clip and while the clip plays, whether a mount was slow by the guard's rule, and how many pixels
 // the picture differs from the figure at rest once the figure's own wave would be over, which shows the clip plays.
 // Last it measures a room at the room profile's budgets: the test builder writes one whose textures fill the texel budget at the
 // side budget and whose triangle budget is spread over as many one-primitive meshes as the primitive budget allows (its file size is
@@ -19,7 +21,7 @@
 // refusing plugins (the time to parsed and the longest main-thread task after it began), what the parse built, and the room's computed
 // GPU memory by part (its textures with their mip chains, its vertex and index buffers once for each mesh) alone and summed with the
 // budget figure's. It then mounts the conformant figure (as for the clip) with the room: the report gives the frame interval without
-// a room and with the room drawn, and whether `slow` came; the measurement fails unless the mounted room was parsed and taken into the
+// a room and with the room drawn, and whether a mount was slow by the guard's rule; the measurement fails unless the mounted room was parsed and taken into the
 // stage within seconds, since a room that fails or is late leaves a plain figure's interval and no signal says so. The room's strips are sub-pixel thin, so what it adds to a frame is
 // its vertex and texture work, not covered pixels.
 // Usage: pnpm run build && node scripts/measure_budget_figure.mjs; needs `pnpm exec playwright install chromium` once.
@@ -28,7 +30,7 @@
 // a frame interval measured beside another browser proof is not the figure's own, so run it alone. It fetches nothing, serves
 // the page by request routing, and writes the page's bundle only to a temporary directory that its outer process removes even
 // when the capped one is killed (the figure stays in memory).
-// Exit codes: 0 when the measurement ran (`slow` is a result, not a failure), 1 when the figure fails the check, no `drawn`
+// Exit codes: 0 when the measurement ran (a slow figure is a result, not a failure), 1 when the figure fails the check, no `drawn`
 // came, the mounted room was not drawn, fewer than 300 frames came, the browser failed or systemd-run could not start the scope (or probe-run under it), 2 when dist/ is not built, and probe-run's
 // own (`probe-run -h`) when it found no room within an hour.
 import { spawnSync } from 'node:child_process';
@@ -181,8 +183,9 @@ function describeRenderer() {
 const maximumMounts = 30;
 const roomDrawWaitSeconds = ${roomDrawWaitSeconds};
 
-async function mountOnFreshCanvas(bytes, framesWanted, intervals) {
+async function mountOnFreshCanvas(bytes, framesWanted) {
 	const signals = [];
+	const intervals = [];
 	const canvas = document.createElement('canvas');
 	// The script policy blocks inline styles and stylesheets, so the host sizes its canvas through the CSSOM.
 	Object.assign(canvas.style, { display: 'block', width: '${canvasCssWidth}px', height: '${canvasCssWidth}px' });
@@ -202,7 +205,7 @@ async function mountOnFreshCanvas(bytes, framesWanted, intervals) {
 	handle.dispose();
 	const measuredCanvas = { clientWidth: canvas.clientWidth, bufferWidth: canvas.width };
 	canvas.remove();
-	return { signals, ...measuredCanvas };
+	return { signals, intervals, ...measuredCanvas };
 }
 
 /** Mounts the figure on a fresh canvas again and again, since a slow figure ends its mount, until enough frame intervals came. */
@@ -210,13 +213,15 @@ window.measureFigure = async (frames) => {
 	const environment = describeRenderer();
 	const bytes = new Uint8Array(await (await fetch('/figure.vrm')).arrayBuffer());
 	document.body.style.margin = '0';
-	const intervals = [];
 	const mounts = [];
-	while (intervals.length < frames && mounts.length < maximumMounts) {
-		mounts.push(await mountOnFreshCanvas(bytes, frames, intervals));
-		if (!mounts.at(-1).signals.includes(figureSignal.drawn)) break;
+	let measuredFrames = 0;
+	while (measuredFrames < frames && mounts.length < maximumMounts) {
+		const mounted = await mountOnFreshCanvas(bytes, frames - measuredFrames);
+		mounts.push(mounted);
+		measuredFrames += mounted.intervals.length;
+		if (!mounted.signals.includes(figureSignal.drawn)) break;
 	}
-	return { ...environment, mounts, intervals, devicePixelRatio: window.devicePixelRatio };
+	return { ...environment, mounts, intervals: mounts.flatMap((mounted) => mounted.intervals), devicePixelRatio: window.devicePixelRatio };
 };
 `;
 
@@ -415,13 +420,24 @@ function megabytes(bytes) {
 	return `${(bytes / 1e6).toFixed(1)} MB`;
 }
 
+/** Whether any successive frame intervals of one mount were slow by the guard's rule; a mount that `slow` ended had such frames, though the page may have counted fewer. */
+function wasSlow({ signals, intervals }) {
+	return signals.includes(figureSignal.slow) || intervals.some((_, start) => isSlow(intervals.slice(start, start + frameWindowLength)));
+}
+
+/** Says for the mounts named whether the guard's rule found any of them slow. */
+function reportSlow(mounts) {
+	const slow = Object.entries(mounts).filter(([, mounted]) => wasSlow(mounted));
+	console.log(`slow by the guard's rule: ${slow.length === 0 ? 'no' : `yes, ${slow.map(([name]) => name).join(' and ')}`}`);
+}
+
 function report(figure, fileBudgetBytes, measured, parts) {
-	const slowMounts = measured.mounts.filter(({ signals }) => signals.includes(figureSignal.slow)).length;
+	const slowMounts = measured.mounts.filter(wasSlow).length;
 	console.log(`figure: ${figure.morphTargets} morph targets on one mesh, file ${figure.glb.length} of ${fileBudgetBytes} bytes, check passes`);
 	console.log(`browser: Chromium ${measured.chromium}, headless, canvas ${canvasCssWidth} CSS px wide, device scale factor ${deviceScaleFactor}, drawing buffer ${measured.mounts[0].bufferWidth} px wide`);
 	console.log(`webgl renderer: ${measured.renderer}`);
 	console.log(`mounts: ${measured.mounts.length}, drawn in all of them`);
-	console.log(`slow came: ${slowMounts === 0 ? 'no' : 'yes'}, in ${slowMounts} of ${measured.mounts.length} mounts`);
+	console.log(`slow by the guard's rule: ${slowMounts === 0 ? 'no' : 'yes'}, in ${slowMounts} of ${measured.mounts.length} mounts`);
 	console.log(`frame interval: ${describeIntervals(measured.intervals)}`);
 	reportGpuMemory(parts);
 }
@@ -439,7 +455,7 @@ function reportClip(clip, fileBudgetBytes, maxSeconds, measured) {
 	console.log(`clip parse: longest main-thread task in the ${parseWatchSeconds} s after the mount ${milliseconds(measured.parseLongestTask)}`);
 	console.log(`conformant figure without a clip, frame interval: ${describeIntervals(measured.without)}`);
 	console.log(`conformant figure with the clip playing, frame interval: ${describeIntervals(measured.withClip)}`);
-	console.log(`slow came: ${[...measured.plainSignals, ...measured.signals].includes(figureSignal.slow) ? 'yes' : 'no'}`);
+	reportSlow({ 'without a clip': { signals: measured.plainSignals, intervals: measured.without }, 'with the clip': { signals: measured.signals, intervals: measured.withClip } });
 	console.log(`picture ${pictureSecondsAfterGesture} s into the gesture differs from the figure at rest in ${measured.shownDifference} pixels (the figure's own wave is over by then)`);
 }
 
@@ -511,7 +527,7 @@ async function measureRoom(bundleDirectory, figureGpuBytes, maxTextureSize) {
 	console.log(`room parse: time to parsed ${milliseconds(measured.parsedMilliseconds)}, longest main-thread task from the start to ${parseWatchSeconds} s after it ${milliseconds(measured.longestTask)}`);
 	console.log(`conformant figure without a room, frame interval: ${describeIntervals(measured.without)}`);
 	console.log(`conformant figure with the room drawn, frame interval: ${describeIntervals(measured.withRoom)}`);
-	console.log(`slow came: ${[...measured.plainSignals, ...measured.signals].includes(figureSignal.slow) ? 'yes' : 'no'}`);
+	reportSlow({ 'without a room': { signals: measured.plainSignals, intervals: measured.without }, 'with the room': { signals: measured.signals, intervals: measured.withRoom } });
 	console.log(`room parsed into ${measured.meshes} meshes of ${measured.triangles} triangles in total, ${measured.unlitMeshes} with an unlit material`);
 	const roomBytes = reportGpuMemory(gpuMemoryParts(readGlb(room.glb), maxTextureSize));
 	const together = figureGpuBytes + roomBytes;
@@ -538,6 +554,7 @@ if (!existsSync(join(repositoryRoot, 'dist/draw.js'))) {
 	process.exit(2);
 }
 const { figureSignal } = await import(join(repositoryRoot, 'dist/signals.js'));
+const { frameWindowLength, isSlow } = await import(join(repositoryRoot, 'dist/frameTimeGuard.js'));
 /** Every signal but the first frame ends the figure. */
 const endingSignals = Object.values(figureSignal).filter((signal) => signal !== figureSignal.drawn);
 process.exitCode = await main().catch((error) => {
