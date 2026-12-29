@@ -1,5 +1,5 @@
 claim_id = "ef52ac922bb74662994f49fa736d5fb0"
-agent = "Claude f8e536fd-b760-4604-b72a-21f66e26e925"
+agent = "Claude 52cf84bc-4e68-432a-970c-852c1b3e69ef"
 role = "builder"
 base = "2151281d2e17c531517592c62e422d4af374f388"
 branch = "claude/issue-282-slow-figure-returns"
