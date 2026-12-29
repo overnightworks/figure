@@ -1,6 +1,6 @@
 import { setFlagsFromString } from 'node:v8';
 import { runInNewContext } from 'node:vm';
-import { describe, expect, it } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { figureFraming, type FigureFraming } from './framings.js';
 import { figureGesture } from './gestures.js';
 import type { Look, LookEnd, LookReport, VideoLook } from './lookOptions.js';
@@ -34,18 +34,19 @@ function scriptedLook(look: Look, facts: LookFacts, tell: Parameters<LookStart>[
 }
 
 /**
- * Runs the step over `looks`, whose looks the test moves by hand. `trail` is what happened, in order: each look tried or stopped and
- * each report; `onReport` runs after the report was noted.
+ * Runs the step over `looks`, whose looks the test moves by hand. `trail` is what happened, in order: each look tried, tried as a return
+ * or stopped and each report; `onReport` runs after the report was noted. `random` is the step's random source.
  */
 async function runScripted(
 	looks: readonly Look[],
 	onReport: (report: LookReport, step: ReturnType<typeof runLooks>) => void = () => {},
-	host = {} as HTMLElement
+	host = {} as HTMLElement,
+	random = () => 0.5
 ) {
 	const tried: ReturnType<typeof scriptedLook>[] = [];
 	const trail: (string | LookReport)[] = [];
-	const start: LookStart = (_, look, facts, tell) => {
-		trail.push(`try ${look.path}`);
+	const start: LookStart = (_, look, facts, tell, returning) => {
+		trail.push(`${returning ? 'return' : 'try'} ${look.path}`);
 		const calls: unknown[][] = [];
 		const scripted = scriptedLook(look, facts, tell, calls);
 		tried.push(scripted);
@@ -63,10 +64,16 @@ async function runScripted(
 			mute: (muted) => void calls.push(['mute', muted])
 		};
 	};
-	const step = runLooks(start, host, looks, (report) => {
-		trail.push(report);
-		onReport(report, step);
-	});
+	const step = runLooks(
+		start,
+		host,
+		looks,
+		(report) => {
+			trail.push(report);
+			onReport(report, step);
+		},
+		random
+	);
 	const reportsBeforeReturn = trail.filter((entry) => typeof entry !== 'string').length;
 	await Promise.resolve();
 	return { step, tried, trail, reportsBeforeReturn };
@@ -383,7 +390,8 @@ describe('the step over an app looks', () => {
 			},
 			{} as HTMLElement,
 			[first],
-			() => {}
+			() => {},
+			Math.random
 		);
 		step.order([video, first]);
 		await Promise.resolve();
@@ -404,11 +412,11 @@ describe('the step over an app looks', () => {
 		const fail: LookStart = () => {
 			throw new Error('no look is tried');
 		};
-		const step = runLooks(fail, {} as HTMLElement, [first], (report) => void reports.push(report));
+		const step = runLooks(fail, {} as HTMLElement, [first], (report) => void reports.push(report), Math.random);
 		step.order([video, first]);
 		step.dispose();
 		step.order([video]);
-		const emptyStep = runLooks(fail, {} as HTMLElement, [], (report) => void reports.push(report));
+		const emptyStep = runLooks(fail, {} as HTMLElement, [], (report) => void reports.push(report), Math.random);
 		emptyStep.dispose();
 		await Promise.resolve();
 
@@ -545,7 +553,8 @@ describe('the step over an app looks', () => {
 				silentAttempt,
 				{} as HTMLElement,
 				looks,
-				() => {}
+				() => {},
+				Math.random
 			);
 			step.listen(element);
 			step.speak(said);
@@ -666,5 +675,244 @@ describe('the step over an app looks', () => {
 		expect(run.trail.at(-1)).toHaveProperty('state', state);
 		expect(later[0]!.trail).toEqual(['try /second.vrm', shown(second)]);
 		expect(run.tried).toHaveLength(1);
+	});
+});
+
+describe('a figure look that ended with slow', () => {
+	const minute = 60_000;
+
+	beforeEach(() => {
+		vi.useFakeTimers();
+	});
+
+	afterEach(() => {
+		vi.useRealTimers();
+	});
+
+	/** Lets `milliseconds` pass and what they set off take effect. */
+	const pass = (milliseconds: number) => vi.advanceTimersByTimeAsync(milliseconds);
+
+	/** Shows the last try of `look` and ends it with `slow`, as a figure that was too slow before it was proven does. */
+	function showSlow(run: Run, look: Look): void {
+		tryOf(run, look).show();
+		tryOf(run, look).end('slow');
+	}
+
+	/** The step over `looks` with the first figure of them ended with `slow`, waiting for its return; `trail` begins anew. */
+	async function waiting(looks: readonly Look[], random?: () => number): Promise<Run> {
+		const run = await runScripted(looks, undefined, undefined, random);
+		showSlow(run, looks.find((look) => look.kind === 'figure')!);
+		run.trail.length = 0;
+		return run;
+	}
+
+	it('is reported ended as ever and then stands outside the order, so none follows where nothing else is left', async () => {
+		const run = await runScripted([first]);
+		showSlow(run, first);
+
+		expect(run.trail).toEqual(['try /first.vrm', shown(first), ended(first, 'slow', true), none]);
+	});
+
+	it('leaves the next look of the order to be tried', async () => {
+		const run = await runScripted([first, second]);
+		showSlow(run, first);
+		tryOf(run, second).show();
+
+		expect(run.trail).toEqual(['try /first.vrm', shown(first), ended(first, 'slow', true), 'try /second.vrm', shown(second)]);
+	});
+
+	it.each<[string, number, number]>([
+		['the shortest', 0, 0.75],
+		['the middle', 0.5, 1],
+		['the longest', 0.999_999, 1.249_999_5]
+	])('returns after %s of 1, 2, 4 and then every 5 minutes, each counted from the end of its last try', async (_, drawn, factor) => {
+		const run = await waiting([first], () => drawn);
+		for (const minutes of [1, 2, 4, 5, 5]) {
+			const wait = Math.floor(minutes * minute * factor);
+			await pass(wait - 1);
+			expect(run.trail).toEqual([]);
+			await pass(2);
+			expect(run.trail).toEqual(['return /first.vrm']);
+			await pass(10 * minute);
+			expect(run.trail).toEqual(['return /first.vrm']);
+			run.trail.length = 0;
+			tryOf(run, first).end('slow');
+		}
+	});
+
+	it.each<LookEnd>(['slow', 'unloaded', 'refused', 'lost', 'unsupported'])('a return that ends %s before it is shown is told to nobody, and the next wait begins', async (reason) => {
+		const run = await waiting([first]);
+		await pass(minute);
+		tryOf(run, first).end(reason);
+		await pass(2 * minute - 1);
+		expect(run.trail).toEqual(['return /first.vrm']);
+		await pass(1);
+
+		expect(run.trail).toEqual(['return /first.vrm', 'return /first.vrm']);
+	});
+
+	it('waits a minute again once a return was shown and it is slow before it is proven anew', async () => {
+		const run = await waiting([first]);
+		await pass(minute);
+		tryOf(run, first).show();
+		await order(run, [video, first]);
+		tryOf(run, video).show();
+		tryOf(run, video).end('closed');
+		run.trail.length = 0;
+		tryOf(run, first).end('slow');
+		await pass(minute - 1);
+		expect(run.trail).toEqual([ended(first, 'slow'), none]);
+		await pass(1);
+
+		expect(run.trail).toEqual([ended(first, 'slow'), none, 'return /first.vrm']);
+	});
+
+	it('is over for good once a returned figure that was shown ends another way', async () => {
+		const run = await waiting([first]);
+		await pass(minute);
+		tryOf(run, first).show();
+		tryOf(run, first).end('lost');
+		await pass(60 * minute);
+
+		expect(run.trail).toEqual(['return /first.vrm', shown(first), ended(first, 'lost', true), none]);
+	});
+
+	it.each<[string, Look, LookEnd]>([
+		['a video that closed', video, 'closed'],
+		['a figure whose file did not come', first, 'unloaded']
+	])('never tries %s again', async (_, look, reason) => {
+		const run = await runScripted([look]);
+		tryOf(run, look).end(reason);
+		await pass(60 * minute);
+
+		expect(run.tried).toHaveLength(1);
+	});
+
+	it('replaces the shown look behind it once the return is shown', async () => {
+		const run = await waiting([first, video]);
+		tryOf(run, video).show();
+		await pass(minute);
+		tryOf(run, first).show();
+
+		expect(run.trail).toEqual([shown(video), 'return /first.vrm', 'stop /video', shown(first)]);
+	});
+
+	it('returns beside a look that is still loading, which goes on and is replaced once the return is shown', async () => {
+		const run = await waiting([first, video]);
+		await pass(minute);
+		tryOf(run, video).show();
+		tryOf(run, first).show();
+
+		expect(run.trail).toEqual(['return /first.vrm', shown(video), 'stop /video', shown(first)]);
+	});
+
+	it('does not return while a look ahead of it is shown', async () => {
+		const run = await waiting([video, first]);
+		tryOf(run, video).show();
+		await pass(60 * minute);
+
+		expect(run.trail).toEqual([shown(video)]);
+	});
+
+	it('returns one look at a time, the first of the order whose wait is over', async () => {
+		const drawn = [0.999_999, 0];
+		const run = await waiting([first, second], () => drawn.shift()!);
+		showSlow(run, second);
+		run.trail.length = 0;
+		await pass(minute);
+		expect(run.trail).toEqual(['return /second.vrm']);
+		await pass(minute);
+
+		expect(run.trail).toEqual(['return /second.vrm', 'stop /second.vrm', 'return /first.vrm']);
+	});
+
+	it('tells ended and none when the video ahead closes while it waits', async () => {
+		const run = await waiting([video, first]);
+		tryOf(run, video).show();
+		tryOf(run, video).end('closed');
+
+		expect(run.trail).toEqual([shown(video), ended(video, 'closed', true), none]);
+	});
+
+	it('tells ended and none at once when the video ahead closes while its return runs, and shown later', async () => {
+		const run = await waiting([video, first]);
+		await pass(minute);
+		tryOf(run, video).end('closed');
+		expect(run.trail).toEqual(['return /first.vrm', ended(video, 'closed'), none]);
+		tryOf(run, first).show();
+
+		expect(run.trail.slice(3)).toEqual([shown(first)]);
+	});
+
+	it('stops its return for a video that shows ahead of it, and returns again with no new wait once that closes', async () => {
+		const run = await waiting([video, first]);
+		await pass(minute);
+		tryOf(run, video).show();
+		await pass(60 * minute);
+		tryOf(run, video).end('closed');
+		tryOf(run, first).show();
+
+		expect(run.trail).toEqual(['return /first.vrm', shown(video), 'stop /first.vrm', ended(video, 'closed', true), 'return /first.vrm', none, shown(first)]);
+	});
+
+	it('tells none again when a new look ahead of it fails', async () => {
+		const run = await runScripted([first]);
+		showSlow(run, first);
+		await order(run, [video, first]);
+		tryOf(run, video).end('closed');
+
+		expect(run.trail.slice(-3)).toEqual(['try /video', ended(video, 'closed'), none]);
+	});
+
+	it('keeps its wait when the order names the same object again', async () => {
+		const run = await waiting([first]);
+		await pass(minute / 2);
+		await order(run, [first]);
+		await pass(minute / 2);
+
+		expect(run.trail).toEqual(['return /first.vrm']);
+	});
+
+	it('keeps its running return when an order adds a look behind it', async () => {
+		const run = await waiting([first]);
+		await pass(minute);
+		await order(run, [first, second]);
+
+		expect(run.trail).toEqual(['return /first.vrm', 'try /second.vrm']);
+	});
+
+	it.each<[string, number, readonly (string | LookReport)[]]>([
+		['during the wait', 0, []],
+		['during the return', minute, ['return /first.vrm', 'stop /first.vrm']]
+	])('runs no return while an order leaves it out %s, and returns once named again with its wait over', async (_, before, leftOut) => {
+		const run = await waiting([first]);
+		await pass(before);
+		await order(run, []);
+		await pass(60 * minute);
+		expect(run.trail).toEqual(leftOut);
+		await order(run, [first]);
+
+		expect(run.trail).toEqual([...leftOut, 'return /first.vrm']);
+	});
+
+	it('takes out a shown look the order left out when all the order names is waiting', async () => {
+		const run = await waiting([first, second]);
+		tryOf(run, second).show();
+		await order(run, [first]);
+
+		expect(run.trail).toEqual([shown(second), 'stop /second.vrm', none]);
+	});
+
+	it.each<[string, number, readonly (string | LookReport)[]]>([
+		['while it waits', 0, []],
+		['while its return runs', minute, ['return /first.vrm', 'stop /first.vrm']]
+	])('is let go by a dispose %s: no wait is left and nothing follows', async (_, before, expected) => {
+		const run = await waiting([first]);
+		await pass(before);
+		run.step.dispose();
+		expect(vi.getTimerCount()).toBe(0);
+		await pass(60 * minute);
+
+		expect(run.trail).toEqual(expected);
 	});
 });

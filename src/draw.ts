@@ -9,7 +9,7 @@ import type { FigureHandle, MountOptions } from './mountOptions.js';
  * `think`, turns toward whoever speaks and nods now and then while the host names the speaker's element through `listen`, moves its mouth and nods with the agent's voice, closes its lips on the sounds speech times for it when the host passes them, and shows its mood while the host passes them through `speak`, is seen from its face to its whole body as the host chooses through the `framing` option and `frame`, and is drawn each animation frame at the canvas's size and the device pixel ratio, until `dispose`. While the page is hidden or the canvas is out of the viewport it is not drawn, and it goes on
  * without a jump when both are back. A context lost while the figure loads or lives gives `lost`, and a figure its frame-time guard finds too
  * slow to keep gives `slow`; either ends the mount, with no restore: a remount needs a fresh canvas. A figure that has been drawn for 5 s
- * without its guard finding it slow is proven, and `slow` never ends it from then on.
+ * without its guard finding it slow is proven, and `slow` never ends it from then on. `onProven` is told then.
  * It resolves to a handle holding the first signal, which `onSignal` has had by then. It never rejects: an error `onSignal` throws is reported to the window's error handlers.
  */
 export function mount(canvas: HTMLCanvasElement, bytes: Uint8Array, options?: MountOptions): Promise<FigureHandle> {

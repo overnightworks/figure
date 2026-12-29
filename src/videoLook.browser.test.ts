@@ -1,5 +1,5 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import { activatePage, appendLookHost, elementAppears, ended, nextFrame, removeLookHosts, restorePageVisibility, sameFramingPixels, setPageVisibility, showReported, shown } from '../tests/browserCanvas.js';
+import { activatePage, appendLookHost, elementAppears, ended, isOutOfSight, nextFrame, removeLookHosts, restorePageVisibility, sameFramingPixels, setPageVisibility, showReported, shown } from '../tests/browserCanvas.js';
 import { buildConformantVrm } from '../tests/figureFixtures.js';
 import { eyeSpanMountedIn, eyeSpanNow, startFigureWatch, type FigureWatch } from '../tests/figureWatch.js';
 import { scriptFetch, type Answer, type LookNetwork, type Route } from '../tests/lookNetwork.js';
@@ -77,7 +77,7 @@ describe('a video look through show', { timeout: 60_000 }, () => {
 		const video = await appeared;
 		await nextFrame();
 
-		expect([video.style.opacity, video.style.position]).toEqual(['0', 'absolute']);
+		expect(isOutOfSight(video)).toBe(true);
 		expect(canvas.getBoundingClientRect()).toEqual(canvasBox);
 		expect(look.host.getBoundingClientRect()).toEqual(hostBox);
 		expect([look.host.scrollWidth, look.host.scrollHeight]).toEqual([look.host.clientWidth, look.host.clientHeight]);
@@ -150,7 +150,7 @@ describe('a video look through show', { timeout: 60_000 }, () => {
 		look.step.order([figure, session.look]);
 		const canvas = await appeared;
 
-		expect(canvas.style.opacity).toBe('0');
+		expect(isOutOfSight(canvas)).toBe(true);
 		expect(video.getBoundingClientRect()).toEqual(videoBox);
 		expect([look.host.scrollWidth, look.host.scrollHeight]).toEqual([look.host.clientWidth, look.host.clientHeight]);
 		expect(audible(video)).toBe(true);
@@ -358,10 +358,11 @@ describe('a video look through show', { timeout: 60_000 }, () => {
 		const startFigure = figureLookWith(loadDrawing);
 		const startVideo = videoLookWith(load);
 		const step = runLooks(
-			(at, look, facts, tell) => (look.kind === 'video' ? startVideo(at, look, facts, tell) : startFigure(at, look, facts, tell)),
+			(at, look, facts, tell, returning) => (look.kind === 'video' ? startVideo(at, look, facts, tell, returning) : startFigure(at, look, facts, tell, returning)),
 			host,
 			looks,
-			(report) => void reports.push(report)
+			(report) => void reports.push(report),
+			Math.random
 		);
 		steps.push(step);
 		return { host, step, reports };

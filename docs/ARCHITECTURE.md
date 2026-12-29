@@ -2,7 +2,7 @@
 
 ## 1. Context and Scope
 
-figure is a framework-free TypeScript ESM package with two parts. The check is a pure function from a VRM 1.0 figure's bytes to a list of refusals, with siblings for a persona's gesture clip (a `.vrma` file) and room (one static GLB of unlit materials) and the command `figure check [--as clip|room] <file>` around all three. The look export `overnightworks-figure/look` shows an agent: `show` takes the agent's looks in the agent's order, each as a path its app serves, shows the first that works in the app's host, a figure it draws or a live video, moves to the next look when one ends and reports which look is shown. A person or a CI job runs the command in Node; an app calls `show`, which checks a figure before three parses a byte, and may run the check itself before it keeps a file.
+figure is a framework-free TypeScript ESM package with two parts. The check is a pure function from a VRM 1.0 figure's bytes to a list of refusals, with siblings for a persona's gesture clip (a `.vrma` file) and room (one static GLB of unlit materials) and the command `figure check [--as clip|room] <file>` around all three. The look export `overnightworks-figure/look` shows an agent: `show` takes the agent's looks in the agent's order, each as a path its app serves, shows the first that works in the app's host, a figure it draws or a live video, moves to the next look when one ends, tries a figure that was too slow again out of sight and reports which look is shown. A person or a CI job runs the command in Node; an app calls `show`, which checks a figure before three parses a byte, and may run the check itself before it keeps a file.
 
 ```mermaid
 flowchart LR
@@ -60,7 +60,7 @@ flowchart TD
 - `cli.ts` is the one filesystem boundary and the one output owner.
 - No module that `index.ts`, `/codes` or `/profile` reaches imports three. `overnightworks-figure/vocabulary.json` is written from the gesture, framing and mood sets after `tsc`, and `scripts/check_packed_tarball.sh` compares it with the installed sets.
 - `draw.ts` is the drawing code's entry, no export of the package: `mount`, which in production only `figureLook.ts` reaches, by `import()`.
-- `look.ts` is the one module of `overnightworks-figure/look`. `lookStep.ts`, pure, owns the order of an agent's looks, the facts the app reported last and the reports. `figureLook.ts` is the one module that calls `fetch`: a figure look's file, clips and room. `videoLook.ts` alone names video's browser package, an optional peer, by `import()`; its `watch` owns the connection. A figure behind a video look is its fallback, while the video loads and after it ends.
+- `look.ts` is the one module of `overnightworks-figure/look`. `lookStep.ts`, pure, owns the order of an agent's looks, the facts the app reported last, the reports and the waits of a figure look that ended with `slow`: it returns out of sight and replaces the shown look once its figure is proven. `figureLook.ts` is the one module that calls `fetch`: a figure look's file, clips and room. `videoLook.ts` alone names video's browser package, an optional peer, by `import()`; its `watch` owns the connection. A figure behind a video look is its fallback, while the video loads and after it ends.
 - `figureMount.ts` owns the loop, the one place that draws; it runs only while the page is visible and the canvas is in the viewport, and ends a figure that lost its context, or that is too slow before its frame-time guard has proven it, with no restore.
 - `figureMotion.ts` owns the order of the states (speaking over thinking over listening over idle) and the blending between them, pure. The host reports a fact and the package decides the motion.
 - `framingCamera.ts`, pure, owns where the camera stands; the camera does not depend on the room, so the far plane bounds how deep a room can show. `figureFrame.ts` owns the picture.
@@ -96,6 +96,11 @@ sequenceDiagram
         end
     end
     S-->>A: onReport(none), once no look is left
+    opt a figure look ended with slow, its wait is over and no look ahead of it is shown
+        S->>F: try it again, out of sight until its figure is proven
+        F-->>S: shown, or nothing told and the next wait
+        S-->>A: onReport(shown)
+    end
 ```
 
 *`show`'s flow for figure looks; derived from `src/lookStep.ts` and `src/figureLook.ts`. A new `order` may try a look ahead of the shown one; `dispose` ends everything with no report.*

@@ -1,5 +1,5 @@
 import { figureLookWith, loadDrawing } from './figureLook.js';
-import type { Look, LookHandle, LookOptions } from './lookOptions.js';
+import type { Look, LookHandle, LookOptions, LookReport } from './lookOptions.js';
 import { runLooks, type LookStart } from './lookStep.js';
 import { loadWatch, videoLookWith } from './videoLook.js';
 
@@ -13,8 +13,8 @@ const figureLook = figureLookWith(loadDrawing);
 const videoLook = videoLookWith(loadWatch);
 
 /** Tries a look by its kind. */
-const startLook: LookStart = (host, look, facts, tell) =>
-	look.kind === 'video' ? videoLook(host, look, facts, tell) : figureLook(host, look, facts, tell);
+const startLook: LookStart = (host, look, facts, tell, returning) =>
+	look.kind === 'video' ? videoLook(host, look, facts, tell, returning) : figureLook(host, look, facts, tell, returning);
 
 /** The code a look of each kind needs before it can show. */
 const codeOfKind: Readonly<Record<Look['kind'], () => Promise<unknown>>> = { figure: loadDrawing, video: loadWatch };
@@ -27,13 +27,14 @@ const codeOfKind: Readonly<Record<Look['kind'], () => Promise<unknown>>> = { fig
  */
 export function show(host: HTMLElement, looks: readonly Look[], options?: LookOptions): LookHandle {
 	const onReport = options?.onReport;
-	return runLooks(startLook, host, looks, (report) => {
+	const report = (told: LookReport) => {
 		try {
-			onReport?.(report);
+			onReport?.(told);
 		} catch (error) {
 			reportError(error);
 		}
-	});
+	};
+	return runLooks(startLook, host, looks, report, Math.random);
 }
 
 /** Loads the code a look of `kind` needs, ahead of the first `show`; a load that fails shows as `unloaded` when such a look is tried. */

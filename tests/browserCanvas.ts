@@ -309,6 +309,9 @@ export function removeLookHosts(): void {
 	lookStylesheet = undefined;
 }
 
+/** Whether `element` lies outside the host's layout and is too faint to be seen: at most one part in a hundred. */
+export const isOutOfSight = (element: HTMLElement): boolean => element.style.position === 'absolute' && Number(element.style.opacity) <= 0.01;
+
 export const shown = (look: Look): LookReport => ({ state: 'shown', look, carriesVoice: look.kind === 'video' });
 export const ended = (look: Look, reason: LookEnd, wasShown = false): LookReport => ({ state: 'ended', look, reason, wasShown });
 

@@ -35,9 +35,16 @@ export type LookEnd = Exclude<FigureSignal, 'drawn'> | 'unloaded' | 'closed';
 export type LookReport =
 	/** `look` is shown from now on, and the one shown before it, if any, is gone. With `carriesVoice` the agent's voice comes from it, unless it is muted, once this report has returned. */
 	| { readonly state: 'shown'; readonly look: Look; readonly carriesVoice: boolean }
-	/** `look` is over. With `wasShown` it was the look shown and none is shown now; without, the shown look, if any, stays. */
+	/**
+	 * `look` is over. With `wasShown` it was the look shown and none is shown now; without, the shown look, if any, stays. A figure look
+	 * that ended with `slow` is the one that may be shown again: it is tried out of sight after 1, 2 and 4 minutes and then every 5 minutes,
+	 * each wait spread by a quarter either way, and told `shown` once it has drawn well. Those tries report nothing.
+	 */
 	| { readonly state: 'ended'; readonly look: Look; readonly reason: LookEnd; readonly wasShown: boolean }
-	/** No look is shown and none of the order is left to try. The step rests: a new `order` starts it again with the kept facts. */
+	/**
+	 * No look is shown and none of the order is left to try, a figure look that was too slow not counted. The step rests until a new `order`
+	 * starts it again with the kept facts, or such a figure is shown after all.
+	 */
 	| { readonly state: 'none' };
 
 export interface LookOptions {
@@ -58,7 +65,8 @@ export interface LookHandle extends Pick<FigureHandle, 'think' | 'listen' | 'spe
 	/**
 	 * Gives the step a new order of looks in place of the last. The look that is shown stays until a look ahead of it has drawn, unseen and
 	 * unheard beside it; one the order leaves out stays until a look of the order has drawn or none is left. A look being tried goes on if
-	 * it is still due, and a look that ended is not tried again.
+	 * it is still due. A look that ended is not tried again, but for a figure look that ended with `slow`: the same object keeps its wait,
+	 * and it is tried while the order names it and no look ahead of it is shown.
 	 */
 	order(looks: readonly Look[]): void;
 	/** Silences the voice a look carries, or lets it be heard; the picture goes on. A video look the browser does not let play with sound ends as `closed`. */

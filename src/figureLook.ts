@@ -82,10 +82,11 @@ function figureVerbs(figure: () => FigureHandle): Pick<LookAttempt, 'think' | 'l
 
 /**
  * The try of a figure look, with `load` as the load of the drawing code, the seam through which a test controls when it ends: fetches the
- * look's files, loads the code and mounts the figure into a canvas of its own in the host.
+ * look's files, loads the code and mounts the figure into a canvas of its own in the host. A returning figure is drawn there out of sight
+ * until it is proven.
  */
 export function figureLookWith(load: DrawingLoad): LookStart<FigureLook> {
-	return (host, look, facts, tell) => {
+	return (host, look, facts, tell, returning) => {
 		const fetching = new AbortController();
 		const awaitingClips = new AbortController();
 		let canvas: HTMLCanvasElement | undefined;
@@ -115,17 +116,22 @@ export function figureLookWith(load: DrawingLoad): LookStart<FigureLook> {
 			if (over) return;
 			canvas = host.appendChild(document.createElement('canvas'));
 			const reveal = hideUntilShown(canvas);
+			let prove!: () => void;
+			const proven = new Promise<void>((resolve) => (prove = resolve));
 			const mounted = await mount(canvas, bytes, {
 				gestures,
 				framing: facts.framing,
 				room: roomBytes,
 				onSignal: (signal) => {
 					if (signal !== figureSignal.drawn) end(signal);
-				}
+				},
+				onProven: prove
 			});
 			// The one branch that frees a figure whose mount resolved after its look was over, by an ending or by a stop.
 			if (over) return mounted.dispose();
 			figure = mounted;
+			// A return that ends or is stopped before its figure is proven waits here for good.
+			if (returning) await proven;
 			handOver(mounted, facts, roomBytes);
 			frame = framingOnceLooping(mounted, canvas, facts);
 			reveal();

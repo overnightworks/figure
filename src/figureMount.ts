@@ -155,6 +155,26 @@ function createFrameDrawer(stage: FigureStage, canvas: HTMLCanvasElement, state:
 	};
 }
 
+/** The frame-time guard of one figure's loop. Once it has proven the figure it judges no frame. */
+function createFrameJudge() {
+	/** What the guard holds of the frames; none once it has proven the figure. */
+	let unproven: FrameRecord | undefined = noFrames;
+	return {
+		/** What the guard says of the frame just drawn, `interval` after the one before; nothing once the figure is proven. */
+		judge(interval: number): FrameVerdict | undefined {
+			if (unproven === undefined) return undefined;
+			unproven = recordFrameInterval(unproven, interval);
+			const verdict = judgeFrames(unproven);
+			if (verdict === 'proven') unproven = undefined;
+			return verdict;
+		},
+		/** A time in which no frame was drawn is over. */
+		pause() {
+			unproven &&= afterPause(unproven);
+		}
+	};
+}
+
 /** The handle's verbs over the loop's state: `listen` and `speak` are ignored once the loop has stopped; `gesture` and `frame` only set what a frame would draw, and none follows. */
 function createLoopVerbs(stage: FigureStage, state: LoopState): Verbs {
 	const { motion, voiceTap, soundMouth, reducedMotion } = state;
@@ -186,10 +206,11 @@ function createLoopVerbs(stage: FigureStage, state: LoopState): Verbs {
 /**
  * Draws the stage now, then each animation frame while the page is visible and the canvas is in the viewport: the loop is the one
  * place that draws. A context lost while it runs, or a frame-time guard that finds the figure slow before it has proven it, ends it:
- * the loop and its listeners go, then `onEnd` is called once with the reason. Its `stop` ends it for good; a second call does nothing. Each frame draws
- * the pose the motion gives for the facts the host reported by then.
+ * the loop and its listeners go, then `onEnd` is called once with the reason. `onProven` is called once, when the guard has proven the
+ * figure. Its `stop` ends it for good; a second call does nothing. Each frame draws the pose the motion gives for the facts the host
+ * reported by then.
  */
-function runLoop(stage: FigureStage, canvas: HTMLCanvasElement, onEnd: (ending: LoopEnding) => void): Loop {
+function runLoop(stage: FigureStage, canvas: HTMLCanvasElement, onEnd: (ending: LoopEnding) => void, onProven: () => void): Loop {
 	const state: LoopState = {
 		facts: { thinking: false, speaking: false },
 		speaker: null,
@@ -200,27 +221,21 @@ function runLoop(stage: FigureStage, canvas: HTMLCanvasElement, onEnd: (ending: 
 		reducedMotion: matchMedia(reducedMotionQuery)
 	};
 	const frames = createFrameDrawer(stage, canvas, state);
-	/** What the guard holds of the frames; none once it has proven the figure, and from then on no frame is judged. */
-	let unproven: FrameRecord | undefined = noFrames;
+	const guard = createFrameJudge();
 	let pendingFrame: number | undefined;
 	let inViewport = false;
-	/** What the guard says of the frame just drawn, `interval` after the one before; nothing once the figure is proven. */
-	const judge = (interval: number): FrameVerdict | undefined => {
-		if (unproven === undefined) return undefined;
-		unproven = recordFrameInterval(unproven, interval);
-		const verdict = judgeFrames(unproven);
-		if (verdict === 'proven') unproven = undefined;
-		return verdict;
-	};
 	const onFrame = (time: number) => {
-		if (judge(frames.next(time)) === 'slow') end(figureSignal.slow);
-		else pendingFrame = requestAnimationFrame(onFrame);
+		const verdict = guard.judge(frames.next(time));
+		if (verdict === 'slow') return end(figureSignal.slow);
+		pendingFrame = requestAnimationFrame(onFrame);
+		// Told after the next frame is asked for, so that a dispose inside it cancels that frame.
+		if (verdict === 'proven') onProven();
 	};
 	/** Runs the loop while it may, stops a frame it has requested while it may not; a resumed loop draws at once. */
 	const syncWithPage = () => {
 		const mayRun = !state.stopped && inViewport && document.visibilityState === 'visible';
 		if (mayRun && pendingFrame === undefined) {
-			unproven &&= afterPause(unproven);
+			guard.pause();
 			frames.resume();
 			pendingFrame = requestAnimationFrame(onFrame);
 		} else if (!mayRun && pendingFrame !== undefined) {
@@ -254,7 +269,7 @@ function runLoop(stage: FigureStage, canvas: HTMLCanvasElement, onEnd: (ending: 
 	return { stop, verbs: createLoopVerbs(stage, state) };
 }
 
-async function start(canvas: HTMLCanvasElement, bytes: Uint8Array, framing: FigureFraming, give: (signal: FigureSignal) => void): Promise<Outcome> {
+async function start(canvas: HTMLCanvasElement, bytes: Uint8Array, framing: FigureFraming, give: (signal: FigureSignal) => void, prove: () => void): Promise<Outcome> {
 	if (checkFigure(bytes).length > 0) return ended(figureSignal.refused);
 	const opened = openRenderer(canvas);
 	if (typeof opened === 'string') return ended(opened);
@@ -276,7 +291,7 @@ async function start(canvas: HTMLCanvasElement, bytes: Uint8Array, framing: Figu
 		if (renderer.getContext().isContextLost()) return { signal: figureSignal.lost, release, ...endedFacts };
 		const drawn = createFigureStage(renderer, canvas, figure, framing);
 		stage = drawn;
-		loop = runLoop(drawn, canvas, give);
+		loop = runLoop(drawn, canvas, give, prove);
 		return {
 			signal: figureSignal.drawn,
 			release,
@@ -389,7 +404,8 @@ export async function mountWithLoads(loads: Loads, canvas: HTMLCanvasElement, by
 			reportError(error);
 		}
 	};
-	const { signal, release, verbs, replaceClip, showRoom } = await start(canvas, bytes, startingFraming(options), give).catch(() => ended(figureSignal.refused));
+	const prove = () => options?.onProven?.();
+	const { signal, release, verbs, replaceClip, showRoom } = await start(canvas, bytes, startingFraming(options), give, prove).catch(() => ended(figureSignal.refused));
 	give(signal);
 	let disposed = false;
 	const adoptRoom = createRoomAdoption(loads.room, showRoom, () => disposed || current !== figureSignal.drawn);

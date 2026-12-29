@@ -6,6 +6,8 @@ import type { FigureSignal } from './signals.js';
 export interface MountOptions {
 	/** Called with every signal the figure gives, the first one before `mount` resolves. */
 	readonly onSignal?: (signal: FigureSignal) => void;
+	/** Called once, when the frame-time guard has proven the figure. The look step shows a returning figure only then. */
+	readonly onProven?: () => void;
 	/**
 	 * A persona's own clips: the bytes of a `.vrma` file (`VRMC_vrm_animation` 1.0) for the base gesture a clip replaces. After the figure is drawn, each clip is judged by `checkClip`, the same check as `figure check --as clip`, and only then parsed, with no wait: `mount` resolves and the signal comes first, and a gesture that starts before a clip has parsed plays figure's own clip to its end. A clip plays the arms, hands, fingers, shoulders, spine, chest and upper chest it keys, trailing down each limb by a small lag the author does not write, on figure's fades; every other track is dropped. A key that is no `FigureGesture`, a clip that is refused or fails to load, and a clip that finishes parsing after `dispose` are dropped with no signal and nothing thrown. The option is read once, at mount.
 	 */

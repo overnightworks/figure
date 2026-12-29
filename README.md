@@ -41,20 +41,20 @@ export function showAgent(host: HTMLElement, looks: readonly Look[], showSymbol:
 
 `show` returns at once and never throws. The app reports facts through the returned `LookHandle` (`think`, `listen`, `speak`, `gesture`, `frame`, `mute`, `order`, `dispose`): the step keeps the last `think`, `listen`, `speak`, `frame` and `mute`, a look that shows starts in them, and a `gesture` reaches only a shown look. Set the first framing by calling `frame` right after `show`.
 
-A look is `{ kind: 'figure', path }` or `{ kind: 'video', path, iceServers }`, a video's `path` being the app's route (video's [`docs/wire.md`](https://github.com/overnightworks/video/blob/main/docs/wire.md)). The object is the look, and an equal new one loads anew: make one only for a new session or to retry an ended look. `order(looks)` replaces the list; `mute(true)` silences a video. With nothing shown, the first figure behind a loading video look may show meanwhile, with its own `shown`. A look the step stops, replaced or left out by a new order, gets no report of its own: the next look's `shown` or `none` tells it. `dispose` sends no report: the app shows its symbol itself.
+A look is `{ kind: 'figure', path }` or `{ kind: 'video', path, iceServers }`, a video's `path` being the app's route (video's [`docs/wire.md`](https://github.com/overnightworks/video/blob/main/docs/wire.md)). The object is the look, and an equal new one loads anew: make one only for a new session or to retry a look that ended for good. `order(looks)` replaces the list; `mute(true)` silences a video. With nothing shown, the first figure behind a loading video look may show meanwhile, with its own `shown`. A look the step stops, replaced or left out by a new order, gets no report of its own: the next look's `shown` or `none` tells it. `dispose` sends no report: the app shows its symbol itself.
 
 | Report | Means | The app |
 |---|---|---|
 | `shown` | the look's first picture is on its element | hides its symbol; plays the voice itself unless `carriesVoice` |
-| `ended` | that look is over for good, for its `reason`, a `LookEnd` | with `wasShown`, shows its symbol and plays the voice; the next look is tried |
-| `none` | no look is shown and none is left | shows its symbol, plays the voice |
+| `ended` | that look is over, for its `reason`, a `LookEnd`; for good unless the reason is `slow` | with `wasShown`, shows its symbol and plays the voice; the next look is tried |
+| `none` | no look is shown and none is left to try, a figure that was too slow not counted | shows its symbol, plays the voice |
 
 | `reason` | Means |
 |---|---|
 | `unsupported` | the canvas gives no WebGL 2 context |
 | `refused` | the check refused the file, or loading or drawing failed; `checkFigure(bytes)` names a refused file's rules |
 | `lost` | the canvas's WebGL context was lost |
-| `slow` | the figure's frames were too slow for this device before it had drawn well for 5 s; a figure that has is never ended by it (`src/frameTimeGuard.ts`) |
+| `slow` | the figure's frames were too slow for this device before it had drawn well for 5 s; a figure that has is never ended by it (`src/frameTimeGuard.ts`). The look is tried again out of sight, after 1, 2 and 4 minutes and then every 5 (each wait spread by a quarter either way), and told `shown` once it has drawn well for 5 s, even after `none` |
 | `unloaded` | the figure file or a look's code did not come |
 | `closed` | a video failed, stopped or may not sound |
 

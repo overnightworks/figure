@@ -9,8 +9,10 @@ import {
 	ended,
 	eyeSpan,
 	faceDifference,
+	fakeFrameClock,
 	green,
 	isGreen,
+	isOutOfSight,
 	isRaised,
 	isTransparent,
 	loseContext,
@@ -18,11 +20,14 @@ import {
 	readPixels,
 	removeLookHosts,
 	removeSpeakers,
+	restorePageVisibility,
 	sameFramingPixels,
+	setPageVisibility,
 	showReported,
 	shown,
 	speakerAt,
-	spotsOf
+	spotsOf,
+	type FrameClock
 } from '../tests/browserCanvas.js';
 import { buildArmUpClip } from '../tests/clipFixtures.js';
 import { buildConformantVrm } from '../tests/figureFixtures.js';
@@ -377,11 +382,11 @@ describe('a figure look through show', { timeout: 60_000 }, () => {
 		const host = appendLookHost();
 		const reports: LookReport[] = [];
 		const startFigure = figureLookWith(load);
-		const start: LookStart = (at, look, facts, tell) => {
+		const start: LookStart = (at, look, facts, tell, returning) => {
 			if (look.kind !== 'figure') throw new Error('this step is given a figure look alone');
-			return startFigure(at, look, facts, tell);
+			return startFigure(at, look, facts, tell, returning);
 		};
-		const step = runLooks(start, host, [figureLookOf], (report) => void reports.push(report));
+		const step = runLooks(start, host, [figureLookOf], (report) => void reports.push(report), Math.random);
 		for (let frame = 0; frame < 5; frame++) await nextFrame();
 
 		step.dispose();
@@ -415,6 +420,173 @@ describe('a figure look through show', { timeout: 60_000 }, () => {
 		expect(look.host.childElementCount).toBe(0);
 		expect(canvas.getContext('webgl2')!.isContextLost()).toBe(true);
 		expect(look.reports).toEqual([shown(figureLookOf)]);
+	});
+
+	describe('a figure look that was too slow', () => {
+		const goodMilliseconds = 50;
+		const slowMilliseconds = 60;
+		/** The good frames that prove a new figure: the 39 that fill the window the guard judges, then 5 s of judged ones. */
+		const provingFrames = 139;
+		/** The longest first wait: a minute times 1.25. */
+		const firstWaitMilliseconds = 75_000;
+		let clock: FrameClock;
+
+		beforeEach(() => {
+			watch.end();
+			clock = fakeFrameClock();
+			vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout'] });
+		});
+
+		afterEach(() => {
+			steps.splice(0).forEach((step) => step.dispose());
+			clock.restore();
+			restorePageVisibility();
+		});
+
+		const runFrames = (count: number, milliseconds = goodMilliseconds) => {
+			for (let frame = 0; frame < count; frame++) clock.advance(milliseconds);
+		};
+
+		const endedSlow = [shown(figureLookOf), ended(figureLookOf, 'slow', true), none];
+
+		/** A step whose figure was shown and then ended with `slow`, so that it waits for its return. */
+		async function waitingForReturn(onReport: (report: LookReport, host: HTMLElement, step: LookHandle) => void = () => {}) {
+			const look = showReported([figureLookOf], onReport);
+			steps.push(look.step);
+			await look.reported(shown(figureLookOf));
+			await loopStarted(look.canvas());
+			runFrames(40, slowMilliseconds);
+			await look.reported(...endedSlow);
+			return look;
+		}
+
+		/** The canvas the return adds once its wait is over. */
+		async function returnCanvas(look: ReturnType<typeof showReported>) {
+			const appeared = elementAppears(look.host, 'canvas');
+			await vi.advanceTimersByTimeAsync(firstWaitMilliseconds);
+			return appeared;
+		}
+
+		/** The canvas of the return once its figure is mounted and draws. */
+		async function drawingReturn(look: ReturnType<typeof showReported>) {
+			const canvas = await returnCanvas(look);
+			await vi.waitFor(() => expect(clock.pending).toBe(1), { timeout: 30_000 });
+			return canvas;
+		}
+
+		it('returns unseen and is shown once it has drawn well for 5 s, in the facts said last by then', async () => {
+			scriptFetch({ [figurePath]: buildConformantVrm() });
+			let restingNose: number | undefined;
+			const noseOf = (canvas: HTMLCanvasElement) => centreOf(spotsOf(readPixels(canvas), canvas.width, canvas.height).nose).x;
+			const look = await waitingForReturn((report, host) => {
+				if (report.state === 'shown') restingNose = noseOf(host.querySelector('canvas')!);
+			});
+			const canvas = await drawingReturn(look);
+			look.step.listen(speakerAt(farRight, level));
+
+			runFrames(provingFrames - 1);
+			await nextFrame();
+			expect(look.reports).toEqual(endedSlow);
+			expect(isOutOfSight(canvas)).toBe(true);
+
+			runFrames(1);
+			await look.reported(...endedSlow, shown(figureLookOf));
+
+			expect(canvas.style).toHaveLength(0);
+			expect(look.host.childElementCount).toBe(1);
+			await vi.waitFor(
+				() => {
+					runFrames(10);
+					expect(noseOf(canvas)).toBeGreaterThan(restingNose! + turnedPixels);
+				},
+				{ timeout: 30_000 }
+			);
+		});
+
+		it('keeps a return in a hidden page and goes on with its proof once the page is visible', async () => {
+			scriptFetch({ [figurePath]: buildConformantVrm() });
+			const look = await waitingForReturn();
+			const canvas = await drawingReturn(look);
+
+			setPageVisibility('hidden');
+			await vi.waitFor(() => expect(clock.pending).toBe(0));
+			clock.advance(10_000);
+			await nextFrame();
+			expect(look.reports).toEqual(endedSlow);
+			expect(canvas.isConnected).toBe(true);
+			setPageVisibility('visible');
+			await vi.waitFor(() => expect(clock.pending).toBe(1));
+			runFrames(provingFrames);
+
+			await look.reported(...endedSlow, shown(figureLookOf));
+		});
+
+		it('takes a return that is slow again out unseen, frees it, tells nothing and returns later', async () => {
+			scriptFetch({ [figurePath]: buildConformantVrm() });
+			const look = await waitingForReturn();
+			const canvas = await drawingReturn(look);
+			const context = canvas.getContext('webgl2')!;
+
+			runFrames(40, slowMilliseconds);
+
+			expect(look.host.childElementCount).toBe(0);
+			expect(context.isContextLost()).toBe(true);
+			expect(isOutOfSight(canvas)).toBe(true);
+			const second = elementAppears(look.host, 'canvas');
+			await vi.advanceTimersByTimeAsync(2 * firstWaitMilliseconds);
+			await second;
+			expect(look.reports).toEqual(endedSlow);
+		});
+
+		it.each(['its file is fetched', 'it mounts', 'it is proving'])('stops a return disposed while %s: its canvas leaves and nothing is told', async (stage) => {
+			const figureBytes = buildConformantVrm();
+			let requests = 0;
+			const network = scriptFetch({
+				[figurePath]: () => (stage === 'its file is fetched' && ++requests > 1 ? new Promise<Response>(() => {}) : new Response(figureBytes.slice()))
+			});
+			const look = await waitingForReturn();
+			let canvas: HTMLCanvasElement | undefined;
+			if (stage === 'its file is fetched') {
+				await vi.advanceTimersByTimeAsync(firstWaitMilliseconds);
+				expect(requests).toBe(2);
+			}
+			else if (stage === 'it mounts') canvas = await returnCanvas(look);
+			else {
+				canvas = await drawingReturn(look);
+				runFrames(provingFrames / 2);
+			}
+
+			look.step.dispose();
+
+			expect(look.host.childElementCount).toBe(0);
+			if (canvas === undefined) expect(network.aborted(figurePath)).toBe(true);
+			else await vi.waitFor(() => expect(canvas.getContext('webgl2')!.isContextLost()).toBe(true), { timeout: 30_000 });
+			runFrames(provingFrames);
+			await nextFrame();
+			expect(clock.pending).toBe(0);
+			expect(look.reports).toEqual(endedSlow);
+		});
+
+		it('asks for no further frame once the app disposes in the report that shows the return', async () => {
+			scriptFetch({ [figurePath]: buildConformantVrm() });
+			let returnShown = false;
+			const look = await waitingForReturn((report, _, step) => {
+				if (report.state !== 'shown') return;
+				if (returnShown) step.dispose();
+				returnShown = true;
+			});
+			await drawingReturn(look);
+
+			runFrames(provingFrames);
+			await look.reported(...endedSlow, shown(figureLookOf));
+
+			expect(look.host.childElementCount).toBe(0);
+			// A frame asked for once may still be pending; a loop that goes on would ask for the next one in every frame.
+			await vi.waitFor(() => {
+				runFrames(1);
+				expect(clock.pending).toBe(0);
+			});
+		});
 	});
 
 	it('hands an error onReport throws to the window and reports the next', async () => {
