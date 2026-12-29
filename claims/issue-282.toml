@@ -1,0 +1,8 @@
+claim_id = "ef52ac922bb74662994f49fa736d5fb0"
+agent = "Claude f8e536fd-b760-4604-b72a-21f66e26e925"
+role = "builder"
+base = "2151281d2e17c531517592c62e422d4af374f388"
+branch = "claude/issue-282-slow-figure-returns"
+scope = ["README.md", "docs/ARCHITECTURE.md", "scripts/measure_budget_figure.mjs", "src/draw.browser.test.ts", "src/draw.ts", "src/figureLook.ts", "src/figureMount.ts", "src/frameTimeGuard.test.ts", "src/frameTimeGuard.ts", "src/hideUntilShown.ts", "src/look.browser.test.ts", "src/look.ts", "src/lookOptions.ts", "src/lookStep.test.ts", "src/lookStep.ts", "src/mountOptions.ts", "src/signals.ts"]
+opened_commit = "82c4cd32a5832d45396ca423541a8d986c089263"
+whole_reason = "The guard's proof, the step's unseen return that waits for it, and the words that tell apps about both are one contract change."
