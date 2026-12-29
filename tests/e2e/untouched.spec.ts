@@ -1,6 +1,7 @@
 // A page nobody has touched. Every call that runs script in a page counts as a user's gesture, and so does each snapshot a trace or a
 // screenshot takes, so this file records neither, and the page runs its case itself and tells its end on the console.
 import { expect, test } from '@playwright/test';
+import { buildConformantVrm } from '../figureFixtures.js';
 import { answeringPeer } from '../videoPeer.js';
 import { useConsumer, type BuiltConsumer } from './build-consumer.js';
 import { drawingTimeout, origin, scriptPolicy, serveLookPage } from './serve-consumer.js';
@@ -17,7 +18,7 @@ test.describe('the packed look step in a page nobody has touched', () => {
 	test('shows a muted video, ends it after the call that unmutes it, and brings the figure back', async ({ page, browser }) => {
 		// The video service's side plays in a page of its own, where running script is no harm.
 		const service = await browser.newPage();
-		const { pageErrors } = await serveLookPage(page, consumer.bundleDirectory);
+		const { pageErrors } = await serveLookPage(page, consumer.bundleDirectory, buildConformantVrm());
 		await page.route(`${origin}/video`, async (route) => {
 			const headers = { 'Content-Security-Policy': scriptPolicy, Location: '/video' };
 			if (route.request().method() === 'DELETE') return route.fulfill({ status: 204, headers });

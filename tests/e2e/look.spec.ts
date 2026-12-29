@@ -1,6 +1,7 @@
 import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { expect, test, type BrowserContext, type Page } from '@playwright/test';
+import { buildConformantVrm } from '../figureFixtures.js';
 import { figureTexture } from '../glbBuilder.js';
 import { useConsumer, type BuiltConsumer } from './build-consumer.js';
 import { drawingTimeout, origin, scriptPolicy, serveLookPage } from './serve-consumer.js';
@@ -37,7 +38,7 @@ async function pixelAt(context: BrowserContext, png: Buffer, across: number, dow
 
 /** Opens the served look consumer and waits until its script has run. */
 async function openLookPage(page: Page, bundleDirectory: string) {
-	const served = await serveLookPage(page, bundleDirectory);
+	const served = await serveLookPage(page, bundleDirectory, buildConformantVrm());
 	const response = await page.goto(`${origin}/look.html`);
 	expect(response?.headers()['content-security-policy']).toBe(scriptPolicy);
 	await page.waitForFunction(() => window.lookConsumer !== undefined);

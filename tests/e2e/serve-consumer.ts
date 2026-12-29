@@ -1,7 +1,6 @@
 import { existsSync, statSync } from 'node:fs';
 import { join, normalize, sep } from 'node:path';
 import type { Page } from '@playwright/test';
-import { buildConformantVrm } from '../figureFixtures.js';
 
 export const origin = 'http://consumer.test';
 
@@ -52,11 +51,11 @@ export async function serveConsumer(
 	});
 }
 
-/** Serves the look consumer of `bundleDirectory` and its figure under the script policy; `requested` collects every request the page makes. */
-export async function serveLookPage(page: Page, bundleDirectory: string): Promise<{ pageErrors: string[]; requested: { url: string; type: string }[] }> {
+/** Serves the look consumer of `bundleDirectory` and `figure` as its figure under the script policy; `requested` collects every request the page makes. */
+export async function serveLookPage(page: Page, bundleDirectory: string, figure: Uint8Array): Promise<{ pageErrors: string[]; requested: { url: string; type: string }[] }> {
 	const pageErrors = await recordPolicyViolations(page);
 	const requested: { url: string; type: string }[] = [];
 	page.on('request', (request) => requested.push({ url: request.url(), type: request.resourceType() }));
-	await serveConsumer(page, bundleDirectory, { '/figure.vrm': buildConformantVrm() });
+	await serveConsumer(page, bundleDirectory, { '/figure.vrm': figure });
 	return { pageErrors, requested };
 }
